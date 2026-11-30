@@ -104,11 +104,22 @@ class KanbanColumnsController extends Controller
             return back( 303 );
         }
 
-        if ( (int) $request->validated( 'substatus_id' ) !== (int) $column->substatus_id && $column->cardCount() > 0 ) {
-            throw ValidationException::withMessages( [ 'substatus_id' => __( 'Move the cards out of this column before changing its sub-status.' ) ] );
-        }
+        $attributes = $this->attributes( $request, $board );
 
-        $column->fill( $this->attributes( $request, $board ) )->save();
+        // Check and save on the locked row, as the engine's column service
+        // does, so a card placed meanwhile can't be left on the old
+        // sub-status.
+        $column = DB::transaction( static function () use ( $column, $attributes ): KanbanColumn {
+            $locked = KanbanColumn::query()->whereKey( $column->id )->lockForUpdate()->first() ?? $column;
+
+            if ( (int) $attributes['substatus_id'] !== (int) $locked->substatus_id && $locked->cardCount() > 0 ) {
+                throw ValidationException::withMessages( [ 'substatus_id' => __( 'Move the cards out of this column before changing its sub-status.' ) ] );
+            }
+
+            $locked->fill( $attributes )->save();
+
+            return $locked;
+        } );
 
         Toasts::success( __( 'Column ":name" saved.', [ 'name' => $column->load( 'substatus' )->displayLabel() ] ) );
 

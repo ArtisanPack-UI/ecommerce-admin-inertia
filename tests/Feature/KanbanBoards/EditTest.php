@@ -2,8 +2,10 @@
 
 declare( strict_types=1 );
 
+use ArtisanPackUI\Ecommerce\Kanban\OrderConditionEvaluator;
 use ArtisanPackUI\Ecommerce\Models\KanbanBoard;
 use ArtisanPackUI\EcommerceAdminInertia\Support\KanbanBoards;
+use ArtisanPackUI\EcommerceAdminInertia\Support\RuleBuilder;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -125,6 +127,45 @@ it( 'loads stored rules, including an "all" group', function (): void {
         ->assertSessionHasNoErrors();
 
     expect( $board->fresh()->routing_rules )->toBe( [ [ 'type' => 'customer-first-order', 'config' => [] ] ] );
+} );
+
+it( 'keeps more flat rules than the builder holds instead of cutting them', function (): void {
+    $tree  = array_fill( 0, RuleBuilder::MAX_RULES + 1, [ 'type' => 'customer-first-order', 'config' => [] ] );
+    $board = KanbanBoard::factory()->routing( $tree )->create();
+    $props = kanbanBoardPage( $board );
+
+    expect( $props['complexRules'] )->toContain( 'customer-first-order' )
+        ->and( $props['ruleBuilder']['lists'][0]['rows'] )->toBe( [] );
+
+    $this->put( kanbanRoute( 'update', [ 'board' => $board->id ] ), boardForm( $board, [], [ 'name' => 'Renamed' ] ) )
+        ->assertSessionHasNoErrors();
+
+    expect( $board->fresh() )->name->toBe( 'Renamed' )->routing_rules->toBe( $tree );
+} );
+
+it( 'refuses to switch off a board made the default while the form was saved', function (): void {
+    $main  = KanbanBoard::factory()->asDefault()->create( [ 'key' => 'main', 'position' => 0 ] );
+    $board = KanbanBoard::factory()->create( [ 'key' => 'print', 'position' => 1 ] );
+
+    // Another request promotes the board after the first check has read it.
+    app()->instance( OrderConditionEvaluator::class, new class( $main, $board ) extends OrderConditionEvaluator {
+        public function __construct( private KanbanBoard $main, private KanbanBoard $board )
+        {
+        }
+
+        public function validate( mixed $tree, int $depth = 0 ): ?string
+        {
+            KanbanBoard::query()->whereKey( $this->main->id )->update( [ 'is_default' => false ] );
+            KanbanBoard::query()->whereKey( $this->board->id )->update( [ 'is_default' => true ] );
+
+            return parent::validate( $tree, $depth );
+        }
+    } );
+
+    $this->put( kanbanRoute( 'update', [ 'board' => $board->id ] ), boardForm( $board, [], [ 'is_active' => false ] ) )
+        ->assertSessionHasErrors( 'is_active' );
+
+    expect( $board->fresh() )->is_active->toBeTrue()->is_default->toBeTrue();
 } );
 
 it( 'keeps nested rules it cannot edit until they are replaced', function (): void {

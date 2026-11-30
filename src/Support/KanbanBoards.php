@@ -237,7 +237,10 @@ final class KanbanBoards
      * Reads a condition tree as a flat list of `{ type, config }` rows.
      *
      * Accepts `{}`, `[]`, a list of leaves, and `{ "all": [ leaves ] }`.
-     * Anything with `any`, `not`, or nested groups returns null.
+     * Anything with `any`, `not`, or nested groups returns null, and so does
+     * a flat list longer than the rule builder holds
+     * ({@see RuleBuilder::MAX_RULES}): such a tree is kept as stored rather
+     * than cut to fit the builder and saved back short.
      *
      * @since 1.0.0
      *
@@ -273,7 +276,7 @@ final class KanbanBoards
             $rows[] = [ 'type' => $node['type'], 'config' => is_array( $node['config'] ?? null ) ? $node['config'] : [] ];
         }
 
-        return $rows;
+        return count( $rows ) > RuleBuilder::MAX_RULES ? null : $rows;
     }
 
     /**

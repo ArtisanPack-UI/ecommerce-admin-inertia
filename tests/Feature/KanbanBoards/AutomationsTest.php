@@ -225,6 +225,33 @@ it( 'never flashes a typed signing secret into the session when a save fails', f
     'the trigger settings'   => [ [ 'config' => [ 'url' => 'not a url', 'secret' => '' ] ], 'config.url' ],
 ] );
 
+it( 'never flashes trigger settings posted as JSON text when a save fails', function ( array $invalid ): void {
+    app( KanbanAutomationRegistry::class )->register( 'json-trigger', new class implements KanbanAutomationTrigger {
+        public function key(): string
+        {
+            return 'json-trigger';
+        }
+
+        public function label(): string
+        {
+            return 'JSON trigger';
+        }
+
+        public function fire( Order $order, KanbanAutomation $automation, array $config ): void
+        {
+        }
+    } );
+
+    $this->post( automationRoute( 'store' ), automationForm( [ 'trigger_key' => 'json-trigger', 'config' => '{"secret":"typed-secret"}' ] + $invalid ) )
+        ->assertSessionHasErrors();
+
+    expect( session()->getOldInput( 'config' ) )->toBeNull()
+        ->and( session()->getOldInput( 'trigger_key' ) )->toBe( 'json-trigger' );
+} )->with( [
+    'the request rules' => [ [ 'to_column_id' => '' ] ],
+    'the conditions'    => [ [ 'rules' => [ 'conditions' => [ [ 'type' => 'nope', 'config' => [] ] ] ] ] ],
+] );
+
 it( 'keeps the stored secret only while the trigger stays the same', function (): void {
     $automation = webhookAutomation();
 

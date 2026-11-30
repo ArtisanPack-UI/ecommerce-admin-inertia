@@ -57,7 +57,8 @@ class SaveKanbanAutomationRequest extends KanbanBoardPartRequest
     /**
      * Gives a validation failure a redirect that keeps the old input without
      * the typed signing secret, so the secret is never flashed into the
-     * session store.
+     * session store. Settings posted as JSON text (a trigger without a
+     * config form) can hold a secret anywhere, so that text is left out.
      *
      * @since 1.0.0
      *
@@ -68,7 +69,7 @@ class SaveKanbanAutomationRequest extends KanbanBoardPartRequest
     public function withoutSecret( ValidationException $exception ): ValidationException
     {
         $exception->response ??= back( 303 )
-            ->withInput( Arr::except( $this->input(), [ 'config.secret' ] ) )
+            ->withInput( Arr::except( $this->input(), [ is_string( $this->input( 'config' ) ) ? 'config' : 'config.secret' ] ) )
             ->withErrors( $exception->errors(), $exception->errorBag );
 
         return $exception;

@@ -267,6 +267,45 @@ it( 'refuses to delete the default board while every other board is switched off
         ->and( queuedToasts() )->toContain( 'The default board can' );
 } );
 
+it( 'refuses to delete the default board when its successor is switched off meanwhile', function (): void {
+    $main  = KanbanBoard::factory()->asDefault()->create( [ 'key' => 'main', 'position' => 0 ] );
+    $other = KanbanBoard::factory()->create( [ 'key' => 'other', 'position' => 1 ] );
+    $token = ActionGuard::issue( BoardsPresenter::TOKEN_CONTEXT, 'delete', $main );
+    $seen  = false;
+
+    // Another request switches the successor off once the first check has read it.
+    KanbanBoard::retrieved( static function ( KanbanBoard $board ) use ( $other, &$seen ): void {
+        if ( ! $seen && $board->id === $other->id ) {
+            $seen = true;
+            KanbanBoard::query()->whereKey( $other->id )->update( [ 'is_active' => false ] );
+        }
+    } );
+
+    $this->delete( kanbanRoute( 'destroy', [ 'board' => $main->id ] ), [ 'token' => $token ] )->assertRedirect();
+
+    expect( KanbanBoard::query()->whereKey( $main->id )->exists() )->toBeTrue()
+        ->and( defaultBoardKeys() )->toBe( [ 'main' ] )
+        ->and( queuedToasts() )->toContain( 'The default board can' );
+} );
+
+it( 'refuses to make a board the default when it is switched off meanwhile', function (): void {
+    KanbanBoard::factory()->asDefault()->create( [ 'key' => 'main', 'position' => 0 ] );
+    $board = KanbanBoard::factory()->create( [ 'key' => 'print', 'position' => 1 ] );
+    $seen  = false;
+
+    KanbanBoard::retrieved( static function ( KanbanBoard $model ) use ( $board, &$seen ): void {
+        if ( ! $seen && $model->id === $board->id ) {
+            $seen = true;
+            KanbanBoard::query()->whereKey( $board->id )->update( [ 'is_active' => false ] );
+        }
+    } );
+
+    $this->post( kanbanRoute( 'default', [ 'board' => $board->id ] ) )->assertRedirect();
+
+    expect( defaultBoardKeys() )->toBe( [ 'main' ] )
+        ->and( queuedToasts() )->toContain( 'The board was not made the default.' );
+} );
+
 it( 'lets the last board be deleted', function (): void {
     $only = KanbanBoard::factory()->asDefault()->create();
 
