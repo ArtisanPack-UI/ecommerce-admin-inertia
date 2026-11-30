@@ -203,7 +203,9 @@ final class ConfigForms
             'options'   => ControlOptions::from( (array) $field['options'] ),
             'multiple'  => (bool) $field['multiple'],
             'source'    => $field['source'],
-            'sensitive' => (bool) ( $field['sensitive'] ?? false ),
+            // A text field named `secret` (a signing secret) is sensitive
+            // too, so it renders as a password input (L-S12).
+            'sensitive' => (bool) ( $field['sensitive'] ?? false ) || ( 'secret' === $field['name'] && 'text' === $field['type'] ),
             'wide'      => in_array( $field['type'], self::WIDE_TYPES, true ),
             'picker'    => null === $picker ? null : Pickers::field( $picker, array_values( array_filter( (array) $value, static fn ( mixed $id ): bool => is_int( $id ) || is_string( $id ) ) ) ),
             'fields'    => array_map( static fn ( array $column ): array => self::field( $column, $path . '.*', null ), (array) $field['fields'] ),

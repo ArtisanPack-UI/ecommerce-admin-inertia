@@ -27,9 +27,13 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\CustomersController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DashboardController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DigitalFilesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\InventoryController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanAutomationsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanBoardsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanColumnsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\LicenseKeysController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotificationsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderBoardsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderEditsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderRefundsController;
@@ -42,7 +46,9 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductImportsControlle
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionCouponsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReportsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReviewsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SettingsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingMethodsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
@@ -51,6 +57,8 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxClassesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxImportController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TimelineController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\WebhookDeliveriesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\WebhooksController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
@@ -255,4 +263,78 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )->name( 'tax.import.check' );
         Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
         Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
+
+        // Settings: one tab per settings group, custom tab or Satellites; a
+        // group's form saves here, and a changed setting resets to its default.
+        Route::get( 'settings/{group}', [ SettingsController::class, 'show' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.show' );
+        Route::put( 'settings/{group}', [ SettingsController::class, 'update' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.update' );
+        Route::post( 'settings/{group}/reset', [ SettingsController::class, 'reset' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.reset' );
+
+        // Reports: one report on the shared frame, its range and options in
+        // the query string, and its table as CSV.
+        Route::get( 'reports/{report}', [ ReportsController::class, 'show' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.show' );
+        Route::get( 'reports/{report}/export', [ ReportsController::class, 'export' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.export' );
+
+        // Kanban boards: the list (create, make default, reorder, delete), a
+        // board's page with its routing rules, the rule summary preview
+        // (JSON), and the board's columns and automations.
+        Route::get( 'kanban-boards', [ KanbanBoardsController::class, 'index' ] )->name( 'kanban-boards.index' );
+        Route::post( 'kanban-boards', [ KanbanBoardsController::class, 'store' ] )->name( 'kanban-boards.store' );
+        Route::post( 'kanban-boards/rules/summary', [ KanbanBoardsController::class, 'summary' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'kanban-boards.rules.summary' );
+        Route::get( 'kanban-boards/{board}/edit', [ KanbanBoardsController::class, 'edit' ] )->whereNumber( 'board' )->name( 'kanban-boards.edit' );
+        Route::prefix( 'kanban-boards/{board}' )->whereNumber( 'board' )->name( 'kanban-boards.' )->group( static function (): void {
+            Route::put( '/', [ KanbanBoardsController::class, 'update' ] )->name( 'update' );
+            Route::post( 'default', [ KanbanBoardsController::class, 'makeDefault' ] )->name( 'default' );
+            Route::post( 'move', [ KanbanBoardsController::class, 'move' ] )->name( 'move' );
+            Route::get( 'delete', [ KanbanBoardsController::class, 'deletion' ] )->name( 'deletion' );
+            Route::delete( '/', [ KanbanBoardsController::class, 'destroy' ] )->name( 'destroy' );
+
+            Route::post( 'columns', [ KanbanColumnsController::class, 'store' ] )->name( 'columns.store' );
+            Route::put( 'columns/{column}', [ KanbanColumnsController::class, 'update' ] )->whereNumber( 'column' )->name( 'columns.update' );
+            Route::post( 'columns/{column}/move', [ KanbanColumnsController::class, 'move' ] )->whereNumber( 'column' )->name( 'columns.move' );
+            Route::get( 'columns/{column}/delete', [ KanbanColumnsController::class, 'deletion' ] )->whereNumber( 'column' )->name( 'columns.deletion' );
+            Route::delete( 'columns/{column}', [ KanbanColumnsController::class, 'destroy' ] )->whereNumber( 'column' )->name( 'columns.destroy' );
+
+            Route::get( 'automations/config', [ KanbanAutomationsController::class, 'config' ] )->name( 'automations.config' );
+            Route::post( 'automations', [ KanbanAutomationsController::class, 'store' ] )->name( 'automations.store' );
+            Route::put( 'automations/{automation}', [ KanbanAutomationsController::class, 'update' ] )->whereNumber( 'automation' )->name( 'automations.update' );
+            Route::post( 'automations/{automation}/toggle', [ KanbanAutomationsController::class, 'toggle' ] )->whereNumber( 'automation' )->name( 'automations.toggle' );
+            Route::get( 'automations/{automation}/delete', [ KanbanAutomationsController::class, 'deletion' ] )->whereNumber( 'automation' )->name( 'automations.deletion' );
+            Route::delete( 'automations/{automation}', [ KanbanAutomationsController::class, 'destroy' ] )->whereNumber( 'automation' )->name( 'automations.destroy' );
+        } );
+
+        // Notifications: the templates list and a template's editor, with its
+        // live preview (JSON), save, on/off, reset, translations and test send.
+        Route::get( 'notifications', [ NotificationsController::class, 'index' ] )->name( 'notifications.index' );
+        Route::get( 'notifications/{template}/edit', [ NotificationsController::class, 'edit' ] )->whereNumber( 'template' )->name( 'notifications.edit' );
+        Route::prefix( 'notifications/{template}' )->whereNumber( 'template' )->name( 'notifications.' )->group( static function (): void {
+            Route::put( '/', [ NotificationsController::class, 'update' ] )->name( 'update' );
+            Route::post( 'preview', [ NotificationsController::class, 'preview' ] )
+                ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'preview' );
+            Route::patch( 'active', [ NotificationsController::class, 'active' ] )->name( 'active' );
+            Route::post( 'reset', [ NotificationsController::class, 'reset' ] )->name( 'reset' );
+            Route::post( 'translations', [ NotificationsController::class, 'storeTranslation' ] )->name( 'translations.store' );
+            Route::post( 'test', [ NotificationsController::class, 'test' ] )->name( 'test' );
+        } );
+
+        // Webhooks: the subscriptions list (with its bulk and export routes)
+        // and a subscription's page with its deliveries log, a delivery's
+        // drawer (JSON) and replay.
+        Route::get( 'webhooks', [ WebhooksController::class, 'index' ] )->name( 'webhooks.index' );
+        ResourceTableRoutes::register( 'webhooks', WebhooksController::class );
+        Route::post( 'webhooks', [ WebhooksController::class, 'store' ] )->name( 'webhooks.store' );
+        Route::get( 'webhooks/{subscription}', [ WebhooksController::class, 'show' ] )->whereNumber( 'subscription' )->name( 'webhooks.show' );
+        Route::prefix( 'webhooks/{subscription}' )->whereNumber( 'subscription' )->name( 'webhooks.' )->group( static function (): void {
+            Route::put( '/', [ WebhooksController::class, 'update' ] )->name( 'update' );
+            Route::delete( '/', [ WebhooksController::class, 'destroy' ] )->name( 'destroy' );
+            Route::post( 'rotate', [ WebhooksController::class, 'rotate' ] )->name( 'rotate' );
+            Route::post( 'enable', [ WebhooksController::class, 'enable' ] )->name( 'enable' );
+            Route::post( 'send-missed', [ WebhooksController::class, 'sendMissed' ] )->name( 'send-missed' );
+
+            Route::post( 'deliveries/bulk', [ WebhookDeliveriesController::class, 'bulk' ] )->name( 'deliveries.bulk' );
+            Route::get( 'deliveries/export', [ WebhookDeliveriesController::class, 'export' ] )->name( 'deliveries.export' );
+            Route::get( 'deliveries/{delivery}', [ WebhookDeliveriesController::class, 'show' ] )->whereNumber( 'delivery' )->name( 'deliveries.show' );
+            Route::post( 'deliveries/{delivery}/replay', [ WebhookDeliveriesController::class, 'replay' ] )->whereNumber( 'delivery' )->name( 'deliveries.replay' );
+        } );
     } );

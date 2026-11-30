@@ -213,6 +213,79 @@ final class Pages
     public const TAX_INDEX = self::PREFIX . 'Tax/Index';
 
     /**
+     * The settings screen (one tab per settings group, custom tab or
+     * Satellites).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SETTINGS_SHOW = self::PREFIX . 'Settings/Show';
+
+    /**
+     * A report: its range and options, key figures, chart and table.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REPORTS_SHOW = self::PREFIX . 'Reports/Show';
+
+    /**
+     * The kanban boards list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KANBAN_BOARDS_INDEX = self::PREFIX . 'KanbanBoards/Index';
+
+    /**
+     * A kanban board's page (details, routing rules, columns and automations).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KANBAN_BOARDS_EDIT = self::PREFIX . 'KanbanBoards/Edit';
+
+    /**
+     * The notification templates list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOTIFICATIONS_INDEX = self::PREFIX . 'Notifications/Index';
+
+    /**
+     * The notification template editor.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOTIFICATIONS_EDIT = self::PREFIX . 'Notifications/Edit';
+
+    /**
+     * The webhook subscriptions list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const WEBHOOKS_INDEX = self::PREFIX . 'Webhooks/Index';
+
+    /**
+     * A webhook subscription's page, with its deliveries log.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const WEBHOOKS_SHOW = self::PREFIX . 'Webhooks/Show';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

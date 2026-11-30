@@ -122,6 +122,7 @@ export interface ConfigFormField {
   options: ControlOption[];
   multiple: boolean;
   source: 'product' | 'variant';
+  /** Render as a password input (also set for a text field named `secret`). */
   sensitive: boolean;
   /** Spans both columns of the field grid. */
   wide: boolean;

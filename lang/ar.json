@@ -139,6 +139,7 @@
     ":machine, activated :date": ":machine، تم التفعيل في :date",
     ":messages by :channel": ":messages عبر :channel",
     ":metric by :interval from :from to :to. The table below lists every value.": ":metric حسب :interval من :from إلى :to. يسرد الجدول أدناه كل القيم.",
+    ":metric by :interval from :from to :to, with the previous period. The table below lists this period's values.": ":metric حسب :interval من :from إلى :to، مع الفترة السابقة. يسرد الجدول أدناه قيم هذه الفترة.",
     ":metric, previous period": ":metric، الفترة السابقة",
     ":metric, this period": ":metric، هذه الفترة",
     ":percent off": "خصم :percent",

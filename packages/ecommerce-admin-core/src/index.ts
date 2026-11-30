@@ -98,3 +98,5 @@ export {
   variantSkuClashes,
 } from './products';
 export type { VariantCombination } from './products';
+
+export { newSettingMapRow, pendingBaseCurrency, settingFieldName } from './settings';

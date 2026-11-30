@@ -18,3 +18,8 @@ export type * from './customers';
 export type * from './promotions';
 export type * from './shipping';
 export type * from './tax';
+export type * from './settings';
+export type * from './reports';
+export type * from './kanban';
+export type * from './notifications';
+export type * from './webhooks';

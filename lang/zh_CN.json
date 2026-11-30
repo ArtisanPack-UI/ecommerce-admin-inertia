@@ -139,6 +139,7 @@
     ":machine, activated :date": ":machine，激活于 :date",
     ":messages by :channel": ":messages（通过 :channel）",
     ":metric by :interval from :from to :to. The table below lists every value.": ":metric，按:interval统计，从 :from 到 :to。下表列出了所有数值。",
+    ":metric by :interval from :from to :to, with the previous period. The table below lists this period's values.": ":metric，按:interval统计，从 :from 到 :to，并对比上一周期。下表列出了本周期的数值。",
     ":metric, previous period": ":metric，上一周期",
     ":metric, this period": ":metric，本周期",
     ":percent off": "减 :percent",
