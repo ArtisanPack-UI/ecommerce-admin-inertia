@@ -20,6 +20,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -122,6 +123,7 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
         $this->registerViews();
         $this->registerCommands();
         $this->registerRoutes();
+        CmsMenu::subscribe();
     }
 
     /**

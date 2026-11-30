@@ -7,6 +7,8 @@
  * @since 1.0.0
  */
 
+import type { AdminNavProps, AdminStoreProps, RealtimeProps, SpotlightProps } from './layout';
+
 /**
  * A toast queued on the server (`Support\Toasts`).
  *
@@ -37,6 +39,14 @@ export interface EcommerceAdminSharedProps {
   };
   /** Toasts to show once, queued by the previous request. */
   toasts: AdminToast[];
+  /** The store shown in the sidebar. */
+  store: AdminStoreProps;
+  /** The sidebar navigation. */
+  nav: AdminNavProps;
+  /** The command palette, or null when it is off. */
+  spotlight: SpotlightProps | null;
+  /** The real-time settings. */
+  realtime: RealtimeProps;
   /** Keys added by the `ap.ecommerceAdminInertia.sharedProps` filter. */
   [key: string]: unknown;
 }
@@ -50,10 +60,3 @@ export type AdminPageProps<TProps extends object = Record<string, never>> = TPro
   ecommerceAdmin: EcommerceAdminSharedProps;
   errors: Record<string, string>;
 };
-
-/**
- * The dashboard's props. Filled in when the dashboard is ported.
- *
- * @since 1.0.0
- */
-export type DashboardPageProps = AdminPageProps;

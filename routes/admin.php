@@ -20,7 +20,9 @@
 
 declare( strict_types=1 );
 
-use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\AdminScreenController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DashboardController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
@@ -36,5 +38,12 @@ Route::prefix( AdminRoutes::pathPrefix() )
     ] )
     ->name( AdminRoutes::prefix() )
     ->group( static function (): void {
-        Route::get( '/', [ AdminScreenController::class, 'dashboard' ] )->name( 'dashboard' );
+        Route::get( '/', [ DashboardController::class, 'show' ] )->name( 'dashboard' );
+
+        // The command palette's search, behind the full admin middleware
+        // (2FA, verified, password confirmation, ...).
+        Route::get( 'spotlight', [ SpotlightController::class, 'search' ] )->name( 'spotlight' );
+
+        // The sidebar navigation with fresh badge counts (JSON).
+        Route::get( 'nav', [ NavigationController::class, 'index' ] )->name( 'nav' );
     } );

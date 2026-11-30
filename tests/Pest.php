@@ -91,3 +91,25 @@ if ( ! function_exists( 'grantAdmin' ) ) {
         Gate::define( 'ecommerce.admin', static fn ( $user ): bool => in_array( (int) $user->getKey(), $ids, true ) );
     }
 }
+
+if ( ! function_exists( 'fakeAdminRoutes' ) ) {
+    /**
+     * Registers stand-in admin routes for screens not ported yet, so nav
+     * entries, KPI links and palette results that need them resolve.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<int, string>  $names  Route names after the prefix.
+     *
+     * @return void
+     */
+    function fakeAdminRoutes( array $names ): void
+    {
+        foreach ( $names as $name ) {
+            Illuminate\Support\Facades\Route::get( 'fake-admin/' . str_replace( '.', '/', $name ) . '/{report?}', static fn (): string => $name )
+                ->name( ArtisanPackUI\EcommerceAdminInertia\Support\AdminRoutes::name( $name ) );
+        }
+
+        Illuminate\Support\Facades\Route::getRoutes()->refreshNameLookups();
+    }
+}
