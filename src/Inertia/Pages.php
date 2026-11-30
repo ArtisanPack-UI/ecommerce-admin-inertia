@@ -76,6 +76,26 @@ final class Pages
      */
     public const ORDER_STATUSES_INDEX = self::PREFIX . 'OrderStatuses/Index';
 
+    // Shipping and tax (#10).
+
+    /**
+     * The shipping zones and methods screen.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SHIPPING_INDEX = self::PREFIX . 'Shipping/Index';
+
+    /**
+     * The tax classes and rates screen.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const TAX_INDEX = self::PREFIX . 'Tax/Index';
+
     /**
      * The customers list.
      *

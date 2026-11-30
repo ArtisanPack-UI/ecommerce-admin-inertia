@@ -34,7 +34,12 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderShipmentsControlle
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderStatusController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderStatusesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PickerController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingMethodsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxClassesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxImportController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TimelineController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
@@ -124,4 +129,34 @@ Route::prefix( AdminRoutes::pathPrefix() )
 
             Route::put( 'preferences', [ CustomerPreferencesController::class, 'update' ] )->name( 'preferences.update' );
         } );
+
+        // Shipping (#10): zones in match order, and each zone's methods.
+        Route::get( 'shipping', [ ShippingController::class, 'index' ] )->name( 'shipping.index' );
+        Route::post( 'shipping/zones', [ ShippingController::class, 'store' ] )->name( 'shipping.zones.store' );
+        Route::put( 'shipping/zones/{zone}', [ ShippingController::class, 'update' ] )->whereNumber( 'zone' )->name( 'shipping.zones.update' );
+        Route::get( 'shipping/zones/{zone}/delete', [ ShippingController::class, 'deletion' ] )->whereNumber( 'zone' )->name( 'shipping.zones.deletion' );
+        Route::delete( 'shipping/zones/{zone}', [ ShippingController::class, 'destroy' ] )->whereNumber( 'zone' )->name( 'shipping.zones.destroy' );
+        Route::get( 'shipping/methods/config', [ ShippingMethodsController::class, 'config' ] )->name( 'shipping.methods.config' );
+        Route::post( 'shipping/zones/{zone}/methods', [ ShippingMethodsController::class, 'store' ] )->whereNumber( 'zone' )->name( 'shipping.methods.store' );
+        Route::put( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'update' ] )->whereNumber( 'method' )->name( 'shipping.methods.update' );
+        Route::post( 'shipping/methods/{method}/move', [ ShippingMethodsController::class, 'move' ] )->whereNumber( 'method' )->name( 'shipping.methods.move' );
+        Route::get( 'shipping/methods/{method}/delete', [ ShippingMethodsController::class, 'deletion' ] )->whereNumber( 'method' )->name( 'shipping.methods.deletion' );
+        Route::delete( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'destroy' ] )->whereNumber( 'method' )->name( 'shipping.methods.destroy' );
+
+        // Tax (#10): the classes, the rates table (with its bulk and export
+        // routes) and the rates CSV import, which checks a file before it
+        // applies it.
+        Route::get( 'tax', [ TaxController::class, 'index' ] )->name( 'tax.index' );
+        ResourceTableRoutes::register( 'tax', TaxController::class );
+        Route::post( 'tax/rates', [ TaxController::class, 'store' ] )->name( 'tax.rates.store' );
+        Route::get( 'tax/rates/download', [ TaxController::class, 'download' ] )->name( 'tax.rates.download' );
+        Route::put( 'tax/rates/{rate}', [ TaxController::class, 'update' ] )->whereNumber( 'rate' )->name( 'tax.rates.update' );
+        Route::post( 'tax/classes', [ TaxClassesController::class, 'store' ] )->name( 'tax.classes.store' );
+        Route::put( 'tax/classes/{class}', [ TaxClassesController::class, 'update' ] )->whereNumber( 'class' )->name( 'tax.classes.update' );
+        Route::get( 'tax/classes/{class}/delete', [ TaxClassesController::class, 'deletion' ] )->whereNumber( 'class' )->name( 'tax.classes.deletion' );
+        Route::delete( 'tax/classes/{class}', [ TaxClassesController::class, 'destroy' ] )->whereNumber( 'class' )->name( 'tax.classes.destroy' );
+        Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'tax.import.check' );
+        Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
+        Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
     } );
