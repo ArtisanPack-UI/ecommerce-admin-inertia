@@ -20,6 +20,9 @@
 
 declare( strict_types=1 );
 
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\CustomerAddressesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\CustomerPreferencesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\CustomersController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DashboardController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotesController;
@@ -104,4 +107,21 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::post( 'order-statuses/{substatus}/move', [ OrderStatusesController::class, 'move' ] )->whereNumber( 'substatus' )->name( 'order-statuses.move' );
         Route::get( 'order-statuses/{substatus}/delete', [ OrderStatusesController::class, 'deletion' ] )->whereNumber( 'substatus' )->name( 'order-statuses.deletion' );
         Route::delete( 'order-statuses/{substatus}', [ OrderStatusesController::class, 'destroy' ] )->whereNumber( 'substatus' )->name( 'order-statuses.destroy' );
+
+        // Customers: the list (with its bulk and export routes), a customer's
+        // page, its details edit and delete, and its tabs' writes.
+        Route::get( 'customers', [ CustomersController::class, 'index' ] )->name( 'customers.index' );
+        ResourceTableRoutes::register( 'customers', CustomersController::class );
+        Route::get( 'customers/{customer}', [ CustomersController::class, 'show' ] )->whereNumber( 'customer' )->name( 'customers.show' );
+        Route::prefix( 'customers/{customer}' )->whereNumber( 'customer' )->name( 'customers.' )->group( static function (): void {
+            Route::patch( '/', [ CustomersController::class, 'update' ] )->name( 'update' );
+            Route::delete( '/', [ CustomersController::class, 'destroy' ] )->name( 'destroy' );
+
+            Route::post( 'addresses', [ CustomerAddressesController::class, 'store' ] )->name( 'addresses.store' );
+            Route::patch( 'addresses/{address}', [ CustomerAddressesController::class, 'update' ] )->whereNumber( 'address' )->name( 'addresses.update' );
+            Route::post( 'addresses/{address}/default', [ CustomerAddressesController::class, 'makeDefault' ] )->whereNumber( 'address' )->name( 'addresses.default' );
+            Route::delete( 'addresses/{address}', [ CustomerAddressesController::class, 'destroy' ] )->whereNumber( 'address' )->name( 'addresses.destroy' );
+
+            Route::put( 'preferences', [ CustomerPreferencesController::class, 'update' ] )->name( 'preferences.update' );
+        } );
     } );

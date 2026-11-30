@@ -77,6 +77,24 @@ final class Pages
     public const ORDER_STATUSES_INDEX = self::PREFIX . 'OrderStatuses/Index';
 
     /**
+     * The customers list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CUSTOMERS_INDEX = self::PREFIX . 'Customers/Index';
+
+    /**
+     * A customer's detail page.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CUSTOMERS_SHOW = self::PREFIX . 'Customers/Show';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

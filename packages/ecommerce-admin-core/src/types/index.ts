@@ -12,3 +12,4 @@ export type * from './layout';
 export type * from './shared';
 export type * from './table';
 export type * from './orders';
+export type * from './customers';

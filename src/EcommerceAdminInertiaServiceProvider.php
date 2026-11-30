@@ -20,6 +20,11 @@ use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\AddressesTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\CustomerPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\OrdersTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\PreferencesTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\NotesPresenter;
 use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\EditPanelPresenter;
 use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\FulfillmentPanelPresenter;
 use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\RefundsPanelPresenter;
@@ -29,6 +34,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Pickers\ProductPickerSource;
 use ArtisanPackUI\EcommerceAdminInertia\Pickers\TagPickerSource;
 use ArtisanPackUI\EcommerceAdminInertia\Pickers\VariantPickerSource;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\ConfigFormRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\CustomerTabRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\OrderPanelRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\PickerSourceRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
@@ -118,6 +124,24 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
     ];
 
     /**
+     * The built-in customer detail tabs, as `key => [ label, position, props provider, ability ]`
+     * (spec §7.4), at positions 10–50, leaving room for satellites before,
+     * between and after them. Labels are translated when the page is built.
+     * Each tab's client component has the same key.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{0: string, 1: int, 2: callable-string, 3: string|null}>
+     */
+    public const CUSTOMER_TABS = [
+        'orders'        => [ 'Orders', 10, OrdersTabPresenter::class . '::present', 'order.viewAny' ],
+        'addresses'     => [ 'Addresses', 20, AddressesTabPresenter::class . '::present', null ],
+        'notifications' => [ 'Notification preferences', 30, PreferencesTabPresenter::class . '::present', null ],
+        'notes'         => [ 'Notes', 40, NotesPresenter::class . '::present', null ],
+        'activity'      => [ 'Activity', 50, CustomerPresenter::class . '::timeline', null ],
+    ];
+
+    /**
      * Registers the package configuration, the picker sources and config-form
      * schemas, and the translations.
      *
@@ -157,6 +181,16 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
 
             foreach ( self::ORDER_PANELS as $key => [ $column, $position, $props ] ) {
                 $registry->register( $key, $key, $column, $position, $props );
+            }
+
+            return $registry;
+        } );
+
+        $this->app->singleton( CustomerTabRegistry::class, static function (): CustomerTabRegistry {
+            $registry = new CustomerTabRegistry();
+
+            foreach ( self::CUSTOMER_TABS as $key => [ $label, $position, $props, $ability ] ) {
+                $registry->register( $key, static fn (): string => __( $label ), $key, $position, $props, $ability );
             }
 
             return $registry;
