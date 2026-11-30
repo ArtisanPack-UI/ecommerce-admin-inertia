@@ -17,3 +17,6 @@ export type * from './customers';
 export type * from './shipping';
 export type * from './tax';
 export type * from './promotions';
+
+// Catalog lists (#7).
+export type * from './catalog';

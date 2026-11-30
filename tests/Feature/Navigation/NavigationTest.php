@@ -48,7 +48,7 @@ it( 'shares the entries the user may see, grouped by section', function (): void
             ->where( 'ecommerceAdmin.nav.sections.2.label', 'Catalog' )
             ->has( 'ecommerceAdmin.nav.sections', 3 ) );
 
-    expect( array_keys( sharedNavItems( $this, makeUser() ) ) )->toBe( [ 'dashboard', 'orders', 'products' ] );
+    expect( array_keys( sharedNavItems( $this, makeUser() ) ) )->toBe( [ 'dashboard', 'orders', 'products', 'categories', 'tags' ] );
 } );
 
 it( 'shows a reviewer-only user just reviews', function (): void {
