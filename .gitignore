@@ -1,0 +1,11 @@
+vendor/
+.idea/
+composer.lock
+.php-cs-fixer.cache
+.phpunit.result.cache
+.phpunit.cache/
+build/
+node_modules/
+dist/
+coverage/
+.ecommerce-verify-report.json

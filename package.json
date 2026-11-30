@@ -1,0 +1,33 @@
+{
+  "name": "ecommerce-admin-inertia-workspace",
+  "private": true,
+  "type": "module",
+  "description": "Workspace for @artisanpack-ui/ecommerce-admin-core, published from the artisanpack-ui/ecommerce-admin-inertia repo.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "test:coverage": "npm run test:coverage --workspaces",
+    "type-check": "npm run type-check --workspaces",
+    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/tests/**/*.ts\"",
+    "format": "prettier --write \"packages/*/{src,tests}/**/*.ts\"",
+    "format:check": "prettier --check \"packages/*/{src,tests}/**/*.ts\"",
+    "version:check": "node scripts/check-versions.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@vitest/coverage-v8": "^4.1.10",
+    "eslint": "^9.39.4",
+    "jsdom": "^29.0.1",
+    "prettier": "^3.8.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.2",
+    "vitest": "^4.1.2"
+  }
+}

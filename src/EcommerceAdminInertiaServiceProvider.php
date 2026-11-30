@@ -1,0 +1,272 @@
+<?php
+
+/**
+ * Ecommerce admin (Inertia) service provider.
+ *
+ * @package    ArtisanPack_UI
+ * @subpackage EcommerceAdminInertia
+ *
+ * @author     Jacob Martella <me@jacobmartella.com>
+ *
+ * @since      1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace ArtisanPackUI\EcommerceAdminInertia;
+
+use ArtisanPackUI\Ecommerce\Registries\SatelliteRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Bootstraps the Inertia admin satellite.
+ *
+ * Registers the package with the engine's `SatelliteRegistry` first. When the
+ * satellite has been uninstalled (`register()` returns false) nothing else is
+ * wired: no views, routes, commands or hooks.
+ *
+ * @package    ArtisanPack_UI
+ * @subpackage EcommerceAdminInertia
+ *
+ * @since      1.0.0
+ */
+class EcommerceAdminInertiaServiceProvider extends ServiceProvider
+{
+    /**
+     * The package version reported to the engine's `SatelliteRegistry`.
+     *
+     * The Composer package and the `@artisanpack-ui/ecommerce-admin-core`,
+     * `-react` and `-vue` npm packages share this version.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const VERSION = '1.0.0';
+
+    /**
+     * The Composer package name.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PACKAGE_NAME = 'artisanpack-ui/ecommerce-admin-inertia';
+
+    /**
+     * The config key.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CONFIG_KEY = 'artisanpack.ecommerce-admin-inertia';
+
+    /**
+     * The view namespace.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const VIEW_NAMESPACE = 'ecommerce-admin-inertia';
+
+    /**
+     * The folder under `lang/vendor` a host's translation overrides live in.
+     *
+     * Shared with ecommerce-admin-livewire, whose strings these are, so one
+     * set of overrides serves both admins.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LANG_NAMESPACE = 'ecommerce-admin';
+
+    /**
+     * Registers the package configuration and the translations.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register(): void
+    {
+        $this->mergeConfigFrom(
+            __DIR__ . '/../config/artisanpack/ecommerce-admin-inertia.php',
+            self::CONFIG_KEY,
+        );
+
+        $this->registerTranslations();
+    }
+
+    /**
+     * Registers the satellite and, when it is active, wires the admin.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function boot(): void
+    {
+        if ( ! $this->registerSatellite() ) {
+            return;
+        }
+
+        $this->registerPublishing();
+        $this->registerViews();
+        $this->registerCommands();
+        $this->registerRoutes();
+    }
+
+    /**
+     * The descriptor this package registers with the engine (spec §13).
+     *
+     * The admin owns no tables, columns, migrations, meta namespaces, or
+     * product types, so it ships no uninstaller.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>
+     */
+    public static function satelliteDescriptor(): array
+    {
+        return [
+            'package_name'    => self::PACKAGE_NAME,
+            'version'         => self::VERSION,
+            'label'           => __( 'Admin (Inertia)' ),
+            'migration_paths' => [],
+            'config_keys'     => [ self::CONFIG_KEY ],
+            'meta_namespaces' => [],
+            'tables'          => [],
+            'columns'         => [],
+            'product_types'   => [],
+        ];
+    }
+
+    /**
+     * Registers the package with the engine's `SatelliteRegistry`.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the satellite is active.
+     */
+    protected function registerSatellite(): bool
+    {
+        return $this->app->make( SatelliteRegistry::class )->register( self::satelliteDescriptor() );
+    }
+
+    /**
+     * Registers the config, views, and translations publish tags.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function registerPublishing(): void
+    {
+        $this->publishes(
+            [
+                __DIR__ . '/../config/artisanpack/ecommerce-admin-inertia.php' => config_path( 'artisanpack/ecommerce-admin-inertia.php' ),
+            ],
+            'ecommerce-admin-inertia-config',
+        );
+
+        $this->publishes(
+            [
+                __DIR__ . '/../resources/views' => resource_path( 'views/vendor/' . self::VIEW_NAMESPACE ),
+            ],
+            'ecommerce-admin-inertia-views',
+        );
+
+        $this->publishes(
+            [
+                __DIR__ . '/../lang' => $this->app->langPath( 'vendor/' . self::LANG_NAMESPACE ),
+            ],
+            'ecommerce-admin-inertia-lang',
+        );
+    }
+
+    /**
+     * Loads the package views (the root view) under `ecommerce-admin-inertia`.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function registerViews(): void
+    {
+        $this->loadViewsFrom( __DIR__ . '/../resources/views', self::VIEW_NAMESPACE );
+    }
+
+    /**
+     * Loads the JSON translation catalogues.
+     *
+     * Published catalogues in `lang/vendor/ecommerce-admin` are loaded too so a
+     * host can override individual strings.
+     *
+     * Runs from register(), not boot(): the translator loads a locale's JSON
+     * lines once and caches them, so a provider that calls `__()` while it
+     * boots ahead of this one would otherwise cache the locale without the
+     * admin's catalogue, and every admin string would stay in English.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function registerTranslations(): void
+    {
+        $this->loadJsonTranslationsFrom( __DIR__ . '/../lang' );
+        $this->loadJsonTranslationsFrom( $this->app->langPath( 'vendor/' . self::LANG_NAMESPACE ) );
+    }
+
+    /**
+     * Registers the Artisan commands.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function registerCommands(): void
+    {
+        if ( ! $this->app->runningInConsole() ) {
+            return;
+        }
+
+        $this->commands( [
+            InstallCommand::class,
+        ] );
+    }
+
+    /**
+     * Registers the admin routes and the middleware aliases.
+     *
+     * Skipped when the routes are cached (the cache already holds them) or
+     * when `admin.routes_enabled` is false.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function registerRoutes(): void
+    {
+        Route::aliasMiddleware( EnsureAdminAccess::ALIAS, EnsureAdminAccess::class );
+        Route::aliasMiddleware( ThrottleAdminMutations::ALIAS, ThrottleAdminMutations::class );
+        Route::aliasMiddleware( HandleAdminInertiaRequests::ALIAS, HandleAdminInertiaRequests::class );
+
+        if ( $this->app->routesAreCached() ) {
+            return;
+        }
+
+        if ( ! (bool) config( self::CONFIG_KEY . '.admin.routes_enabled', true ) ) {
+            return;
+        }
+
+        $this->loadRoutesFrom( __DIR__ . '/../routes/admin.php' );
+    }
+}

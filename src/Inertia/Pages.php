@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * Admin page names.
+ *
+ * @package    ArtisanPack_UI
+ * @subpackage EcommerceAdminInertia
+ *
+ * @since      1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace ArtisanPackUI\EcommerceAdminInertia\Inertia;
+
+/**
+ * The stack-neutral names of the admin's Inertia pages.
+ *
+ * Every page name is `EcommerceAdmin/` followed by the screen's path, which
+ * mirrors the ecommerce-admin-livewire component it ports
+ * (`Livewire\Orders\Index` becomes `EcommerceAdmin/Orders/Index`). The
+ * names carry no file extension or stack, so the same controller serves
+ * `@artisanpack-ui/ecommerce-admin-react` and
+ * `@artisanpack-ui/ecommerce-admin-vue`: each exports a resolver that maps
+ * these names to its own page components.
+ *
+ * @package    ArtisanPack_UI
+ * @subpackage EcommerceAdminInertia
+ *
+ * @since      1.0.0
+ */
+final class Pages
+{
+    /**
+     * The prefix every admin page name starts with.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PREFIX = 'EcommerceAdmin/';
+
+    /**
+     * The dashboard.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const DASHBOARD = self::PREFIX . 'Dashboard';
+
+    /**
+     * Whether a page name belongs to the admin.
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $name  The page name.
+     *
+     * @return bool
+     */
+    public static function isAdminPage( string $name ): bool
+    {
+        return str_starts_with( $name, self::PREFIX ) && strlen( $name ) > strlen( self::PREFIX );
+    }
+}

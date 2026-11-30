@@ -1,0 +1,22 @@
+# Keep development files and the npm workspace out of Composer dist archives.
+
+/.github            export-ignore
+/.gitignore         export-ignore
+/.gitattributes     export-ignore
+/.coderabbit.yaml   export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/.prettierrc        export-ignore
+/.prettierignore    export-ignore
+/.idea              export-ignore
+/docs/images        export-ignore
+/docs/plans         export-ignore
+/tests              export-ignore
+/phpcs.xml          export-ignore
+/phpunit.xml        export-ignore
+/CONTRIBUTING.md    export-ignore
+/package.json       export-ignore
+/package-lock.json  export-ignore
+/eslint.config.js   export-ignore
+/packages           export-ignore
+/scripts            export-ignore
+/testbench.yaml     export-ignore

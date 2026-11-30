@@ -1,0 +1,66 @@
+{
+  "name": "@artisanpack-ui/ecommerce-admin-core",
+  "version": "1.0.0",
+  "description": "Shared prop types, translations, money helpers, hook names, registry contracts and styles for the ArtisanPack UI ecommerce admin's React and Vue front ends.",
+  "license": "MIT",
+  "author": "Jacob Martella <me@jacobmartella.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtisanPack-UI/ecommerce-admin-inertia.git",
+    "directory": "packages/ecommerce-admin-core"
+  },
+  "bugs": {
+    "url": "https://github.com/ArtisanPack-UI/ecommerce-admin-inertia/issues"
+  },
+  "homepage": "https://github.com/ArtisanPack-UI/ecommerce-admin-inertia/tree/main/packages/ecommerce-admin-core#readme",
+  "keywords": [
+    "artisanpack-ui",
+    "ecommerce",
+    "admin",
+    "inertia",
+    "react",
+    "vue"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./admin.css": "./css/admin.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "css",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "clean": "rm -rf dist",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
