@@ -27,6 +27,9 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\CustomersController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DashboardController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DigitalFilesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\InventoryController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanAutomationsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanBoardsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanColumnsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\LicenseKeysController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotesController;
@@ -268,4 +271,33 @@ Route::prefix( AdminRoutes::pathPrefix() )
         // the query string, and its table as CSV.
         Route::get( 'reports/{report}', [ ReportsController::class, 'show' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.show' );
         Route::get( 'reports/{report}/export', [ ReportsController::class, 'export' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.export' );
+
+        // Kanban boards: the list (create, make default, reorder, delete), a
+        // board's page with its routing rules, the rule summary preview
+        // (JSON), and the board's columns and automations.
+        Route::get( 'kanban-boards', [ KanbanBoardsController::class, 'index' ] )->name( 'kanban-boards.index' );
+        Route::post( 'kanban-boards', [ KanbanBoardsController::class, 'store' ] )->name( 'kanban-boards.store' );
+        Route::post( 'kanban-boards/rules/summary', [ KanbanBoardsController::class, 'summary' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'kanban-boards.rules.summary' );
+        Route::get( 'kanban-boards/{board}/edit', [ KanbanBoardsController::class, 'edit' ] )->whereNumber( 'board' )->name( 'kanban-boards.edit' );
+        Route::prefix( 'kanban-boards/{board}' )->whereNumber( 'board' )->name( 'kanban-boards.' )->group( static function (): void {
+            Route::put( '/', [ KanbanBoardsController::class, 'update' ] )->name( 'update' );
+            Route::post( 'default', [ KanbanBoardsController::class, 'makeDefault' ] )->name( 'default' );
+            Route::post( 'move', [ KanbanBoardsController::class, 'move' ] )->name( 'move' );
+            Route::get( 'delete', [ KanbanBoardsController::class, 'deletion' ] )->name( 'deletion' );
+            Route::delete( '/', [ KanbanBoardsController::class, 'destroy' ] )->name( 'destroy' );
+
+            Route::post( 'columns', [ KanbanColumnsController::class, 'store' ] )->name( 'columns.store' );
+            Route::put( 'columns/{column}', [ KanbanColumnsController::class, 'update' ] )->whereNumber( 'column' )->name( 'columns.update' );
+            Route::post( 'columns/{column}/move', [ KanbanColumnsController::class, 'move' ] )->whereNumber( 'column' )->name( 'columns.move' );
+            Route::get( 'columns/{column}/delete', [ KanbanColumnsController::class, 'deletion' ] )->whereNumber( 'column' )->name( 'columns.deletion' );
+            Route::delete( 'columns/{column}', [ KanbanColumnsController::class, 'destroy' ] )->whereNumber( 'column' )->name( 'columns.destroy' );
+
+            Route::get( 'automations/config', [ KanbanAutomationsController::class, 'config' ] )->name( 'automations.config' );
+            Route::post( 'automations', [ KanbanAutomationsController::class, 'store' ] )->name( 'automations.store' );
+            Route::put( 'automations/{automation}', [ KanbanAutomationsController::class, 'update' ] )->whereNumber( 'automation' )->name( 'automations.update' );
+            Route::post( 'automations/{automation}/toggle', [ KanbanAutomationsController::class, 'toggle' ] )->whereNumber( 'automation' )->name( 'automations.toggle' );
+            Route::get( 'automations/{automation}/delete', [ KanbanAutomationsController::class, 'deletion' ] )->whereNumber( 'automation' )->name( 'automations.deletion' );
+            Route::delete( 'automations/{automation}', [ KanbanAutomationsController::class, 'destroy' ] )->whereNumber( 'automation' )->name( 'automations.destroy' );
+        } );
     } );

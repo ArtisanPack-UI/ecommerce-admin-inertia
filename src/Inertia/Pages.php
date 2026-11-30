@@ -232,6 +232,24 @@ final class Pages
     public const REPORTS_SHOW = self::PREFIX . 'Reports/Show';
 
     /**
+     * The kanban boards list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KANBAN_BOARDS_INDEX = self::PREFIX . 'KanbanBoards/Index';
+
+    /**
+     * A kanban board's page (details, routing rules, columns and automations).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KANBAN_BOARDS_EDIT = self::PREFIX . 'KanbanBoards/Edit';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

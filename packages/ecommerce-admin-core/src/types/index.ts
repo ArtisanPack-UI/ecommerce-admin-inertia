@@ -20,3 +20,4 @@ export type * from './shipping';
 export type * from './tax';
 export type * from './settings';
 export type * from './reports';
+export type * from './kanban';
