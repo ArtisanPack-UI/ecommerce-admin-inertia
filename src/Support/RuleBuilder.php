@@ -29,10 +29,12 @@ use Throwable;
  * {@see self::present()}'s props (each list's options carry the empty
  * settings form of their type), and posts them back as
  * `rules[{list}][{index}] = { type, config }`. Nothing the client sends is
- * trusted: {@see self::validate()} drops malformed rows and unknown lists,
- * caps each list at {@see self::MAX_RULES} rows, checks every type is still
- * registered, validates each row's settings against its schema, and runs the
- * engine's own schema check on the cast settings.
+ * trusted: {@see self::validate()} requires every declared list, refuses
+ * malformed rows, ignores unknown lists, caps each list at
+ * {@see self::MAX_RULES} rows, checks every type is still registered,
+ * validates each row's settings against its schema (a type without one
+ * posts a JSON object string of at most {@see self::MAX_CONFIG_JSON}
+ * characters), and runs the engine's own schema check on the cast settings.
  *
  * Each list is fed by an engine registry, so satellite-registered entries
  * appear automatically. A list is `{ registry, label, add, empty,
@@ -55,6 +57,16 @@ final class RuleBuilder
      * @var int
      */
     public const MAX_RULES = 20;
+
+    /**
+     * The longest JSON settings string a type without a schema may post,
+     * as the shipping method form allows.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_CONFIG_JSON = 20000;
 
     /**
      * The rule builder prop (typed as `RuleBuilderProps` in `-core`).
@@ -195,8 +207,14 @@ final class RuleBuilder
     /**
      * Validates posted rows and returns the rules to store, in the order sent.
      *
-     * Errors are keyed `{prefix}.{list}.{index}.type` and
-     * `{prefix}.{list}.{index}.config.{field}`.
+     * Every declared list must be posted, as a list of at most
+     * {@see self::MAX_RULES} `{ type, config }` rows; a missing list or a
+     * malformed row is an error, never a silent drop, since saving replaces
+     * the stored rules with what was posted. The row count is checked
+     * before any per-row rule is built. Errors are keyed
+     * `{prefix}.{list}`, `{prefix}.{list}.{index}.type`,
+     * `{prefix}.{list}.{index}.config` and
+     * `{prefix}.{list}.{index}.config.{field}`, by the posted index.
      *
      * @since 1.0.0
      *
@@ -210,9 +228,9 @@ final class RuleBuilder
      */
     public static function validate( mixed $input, array $lists, string $prefix = 'rules' ): array
     {
-        $input      = is_array( $input ) ? $input : [];
+        $data = self::wellShaped( $input, $lists, $prefix );
+
         $forms      = app( ConfigFormRegistry::class );
-        $data       = [];
         $rules      = [];
         $messages   = [];
         $attributes = [];
@@ -221,11 +239,6 @@ final class RuleBuilder
             $registry = (string) $definition['registry'];
             $keys     = array_keys( self::typeLabels( $registry ) );
             $path     = $prefix . '.' . $list;
-
-            $data[ $list ] = self::wellFormed( $input[ $list ] ?? [] );
-
-            $rules[ $path ]             = [ 'array', 'max:' . self::MAX_RULES ];
-            $messages[ $path . '.max' ] = __( 'A list can have at most :count rows.', [ 'count' => self::MAX_RULES ] );
 
             foreach ( $data[ $list ] as $index => $row ) {
                 $rowPath = $path . '.' . $index;
@@ -237,6 +250,13 @@ final class RuleBuilder
                 if ( in_array( $row['type'], $keys, true ) ) {
                     $rules += $forms->rules( $registry, $row['type'], $rowPath . '.config' );
                     $attributes += $forms->attributes( $registry, $row['type'], $rowPath . '.config' );
+
+                    // A type without a schema posts its settings as a JSON
+                    // object string; the registry's rule requires that, and
+                    // this caps its length.
+                    if ( null === $forms->schema( $registry, $row['type'] ) ) {
+                        $rules[ $rowPath . '.config' ][] = 'max:' . self::MAX_CONFIG_JSON;
+                    }
                 }
             }
         }
@@ -253,7 +273,7 @@ final class RuleBuilder
             foreach ( $data[ $list ] as $index => $row ) {
                 $schema = $forms->schema( $registry, $row['type'] );
                 $config = null === $schema
-                    ? (array) json_decode( (string) $row['config'], true )
+                    ? self::decodeJsonConfig( $row['config'], $prefix . '.' . $list . '.' . $index . '.config' )
                     : ConfigFormRegistry::cast( $schema, (array) $row['config'] );
 
                 // The engine's own schema check, since these rows are
@@ -306,6 +326,98 @@ final class RuleBuilder
         asort( $labels, SORT_NATURAL | SORT_FLAG_CASE );
 
         return $labels;
+    }
+
+    /**
+     * Decodes a schema-less row's JSON settings, which validation has
+     * already required to be a JSON object; anything else is refused
+     * rather than stored as `{}`.
+     *
+     * @since 1.0.0
+     *
+     * @param  mixed   $config  The posted settings.
+     * @param  string  $path    The error key.
+     *
+     * @throws ValidationException When the settings are not a JSON object.
+     *
+     * @return array<string, mixed>
+     */
+    private static function decodeJsonConfig( mixed $config, string $path ): array
+    {
+        $decoded = is_string( $config ) ? json_decode( $config, true ) : null;
+
+        if ( ! is_array( $decoded ) || ( [] !== $decoded && array_is_list( $decoded ) ) ) {
+            throw ValidationException::withMessages( [ $path => __( 'The settings must be a JSON object.' ) ] );
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * Checks the posted lists' shape and returns them, keyed as posted.
+     *
+     * First every declared list must be present, a list, and no longer than
+     * {@see self::MAX_RULES} (cheap, before anything per row); then each
+     * row must be an object with a string `type` and an object (or, for a
+     * type without a schema, a JSON string) `config`.
+     *
+     * @since 1.0.0
+     *
+     * @param  mixed                                $input   The posted rules: list key => rows.
+     * @param  array<string, array<string, mixed>>  $lists   The list definitions.
+     * @param  string                               $prefix  The request key the rules post under.
+     *
+     * @throws ValidationException When a list or row is malformed.
+     *
+     * @return array<string, array<int, array{type: string, config: array<string, mixed>|string}>>
+     */
+    private static function wellShaped( mixed $input, array $lists, string $prefix ): array
+    {
+        $listRules = [ $prefix => [ 'present', 'array' ] ];
+        $messages  = [];
+
+        foreach ( array_keys( $lists ) as $list ) {
+            $path = $prefix . '.' . $list;
+
+            $listRules[ $path ]         = [ 'present', 'array', 'list', 'max:' . self::MAX_RULES ];
+            $messages[ $path . '.max' ] = __( 'A list can have at most :count rows.', [ 'count' => self::MAX_RULES ] );
+        }
+
+        Validator::make( [ $prefix => $input ], $listRules, $messages )->validate();
+
+        $rowRules   = [];
+        $attributes = [];
+        $data       = [];
+
+        foreach ( array_keys( $lists ) as $list ) {
+            $data[ $list ] = [];
+
+            foreach ( $input[ $list ] as $index => $row ) {
+                $rowPath = $prefix . '.' . $list . '.' . $index;
+
+                $rowRules[ $rowPath ]             = [ 'array' ];
+                $rowRules[ $rowPath . '.type' ]   = [ 'required', 'string' ];
+                $attributes[ $rowPath . '.type' ] = __( 'type' );
+
+                if ( ! is_array( $row ) ) {
+                    continue;
+                }
+
+                // A JSON string is the config of a type without a schema;
+                // anything else must be an object.
+                $config = $row['config'] ?? [];
+
+                if ( ! is_string( $config ) ) {
+                    $rowRules[ $rowPath . '.config' ] = [ 'array' ];
+                }
+
+                $data[ $list ][ $index ] = [ 'type' => $row['type'] ?? null, 'config' => $config ];
+            }
+        }
+
+        Validator::make( [ $prefix => $input ], $rowRules, [], $attributes )->validate();
+
+        return $data;
     }
 
     /**

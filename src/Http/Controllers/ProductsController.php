@@ -139,7 +139,8 @@ class ProductsController extends Controller
     }
 
     /**
-     * Creates a product, then opens its edit page.
+     * Creates a product, then opens its edit page. (A new product's stock
+     * needs no token, so the save always returns it.)
      *
      * @since 1.0.0
      *
@@ -150,6 +151,10 @@ class ProductsController extends Controller
     public function store( SaveProductRequest $request ): RedirectResponse
     {
         $saved = $this->save( $request );
+
+        if ( null === $saved ) {
+            return back( 303 );
+        }
 
         Toasts::success( __( 'Product created.' ) );
 
@@ -171,7 +176,10 @@ class ProductsController extends Controller
      */
     public function update( SaveProductRequest $request ): RedirectResponse
     {
-        $this->save( $request );
+        // Null: a stock change's token was spent or expired (already toasted).
+        if ( null === $this->save( $request ) ) {
+            return back( 303 );
+        }
 
         Toasts::success( __( 'Product saved.' ) );
 
@@ -220,9 +228,9 @@ class ProductsController extends Controller
      *
      * @throws ValidationException When the engine refuses a field.
      *
-     * @return Product
+     * @return Product|null Null when a stock change's token was refused.
      */
-    private function save( SaveProductRequest $request ): Product
+    private function save( SaveProductRequest $request ): ?Product
     {
         try {
             return $request->form()->save( $request->validated() );

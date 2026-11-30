@@ -172,17 +172,30 @@ class VariablePanel extends ProductTypePanel
     {
         return [
             'attributes'                   => [ 'array', 'max:20', self::distinctKeys() ],
+            'attributes.*'                 => [ 'array' ],
+            'attributes.*.uid'             => [ 'required', 'string', 'max:40', 'distinct' ],
+            'attributes.*.id'              => [ 'nullable', 'integer' ],
             'attributes.*.label'           => [ 'required', 'string', 'max:120' ],
             'attributes.*.key'             => [ 'nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9_\- ]*$/' ],
             'attributes.*.is_variation'    => [ 'boolean' ],
             'attributes.*.values'          => [ 'array', 'max:100' ],
+            'attributes.*.values.*'        => [ 'array' ],
+            'attributes.*.values.*.uid'    => [ 'required', 'string', 'max:40', 'distinct' ],
+            'attributes.*.values.*.id'     => [ 'nullable', 'integer' ],
             'attributes.*.values.*.label'  => [ 'required', 'string', 'max:120' ],
             'attributes.*.values.*.swatch' => [ 'nullable', 'string', 'max:60', 'regex:/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|[A-Za-z0-9_\-\/\.]+)$/' ],
             'variants'                     => [ 'array', 'max:' . self::MAX_VARIANTS, self::distinctSkus() ],
+            'variants.*'                   => [ 'array' ],
+            'variants.*.id'                => [ 'nullable', 'integer' ],
+            'variants.*.options'           => [ 'array' ],
+            'variants.*.options.*'         => [ 'string', 'max:40' ],
+            'variants.*.prices'            => [ 'array' ],
             'variants.*.name'              => [ 'nullable', 'string', 'max:255' ],
             'variants.*.sku'               => [ 'nullable', 'string', 'max:100' ],
             'variants.*.prices.*'          => [ 'nullable', 'integer', 'min:0', 'max:999999999999999' ],
             'variants.*.stock'             => [ 'nullable', 'integer', 'min:-1000000', 'max:1000000' ],
+            'variants.*.stock_loaded'      => [ 'nullable', 'integer', 'min:-1000000', 'max:1000000' ],
+            ...self::stockLoadedRules( $state ),
             ...self::imageRules( $state, $product ),
             'variants.*.image_media_id'    => [ 'nullable', 'integer', 'min:1' ],
             'variants.*.image_url'         => [ 'nullable', 'string', 'max:1000', 'url:http,https' ],
@@ -206,6 +219,7 @@ class VariablePanel extends ProductTypePanel
             'variants.*.sku'               => __( 'SKU' ),
             'variants.*.prices.*'          => __( 'price' ),
             'variants.*.stock'             => __( 'stock' ),
+            'variants.*.stock_loaded'      => __( 'stock' ),
             'variants.*.image_url'         => __( 'image URL' ),
             'stock_reason'                 => __( 'reason' ),
         ];
@@ -317,14 +331,15 @@ class VariablePanel extends ProductTypePanel
     public static function props( ?Product $product, ?Authenticatable $user, array $state ): array
     {
         $previews = [];
+        $rows     = array_filter( (array) ( $state['variants'] ?? [] ), static fn ( mixed $variant ): bool => is_array( $variant ) && is_numeric( $variant['id'] ?? null ) );
+        $urls     = ProductMedia::mediaUrls( array_values( array_unique( array_map(
+            static fn ( array $variant ): int => (int) $variant['image_media_id'],
+            array_filter( $rows, static fn ( array $variant ): bool => is_numeric( $variant['image_media_id'] ?? null ) ),
+        ) ) ) );
 
-        foreach ( (array) ( $state['variants'] ?? [] ) as $variant ) {
-            if ( ! is_array( $variant ) || ! is_numeric( $variant['id'] ?? null ) ) {
-                continue;
-            }
-
+        foreach ( $rows as $variant ) {
             $url = is_numeric( $variant['image_media_id'] ?? null )
-                ? ProductMedia::mediaUrl( (int) $variant['image_media_id'] )
+                ? ( $urls[ (int) $variant['image_media_id'] ] ?? null )
                 : ProductMedia::safeUrl( $variant['image_url'] ?? null );
 
             if ( null !== $url ) {
@@ -341,6 +356,65 @@ class VariablePanel extends ProductTypePanel
             'mediaLibrary'   => ProductMedia::libraryInstalled(),
             'previews'       => (object) $previews,
         ];
+    }
+
+    /**
+     * Each saved variant's stock the page opened with, by id.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  State.
+     *
+     * @return array<int, int>
+     */
+    public static function loadedStock( array $state ): array
+    {
+        $stock = [];
+
+        foreach ( (array) ( $state['variants'] ?? [] ) as $variant ) {
+            if ( is_array( $variant ) && is_numeric( $variant['id'] ?? null ) ) {
+                $stock[ (int) $variant['id'] ] = is_numeric( $variant['stock_loaded'] ?? null ) ? (int) $variant['stock_loaded'] : 0;
+            }
+        }
+
+        return $stock;
+    }
+
+    /**
+     * Whether any saved variant's stock was edited.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  State.
+     *
+     * @return bool
+     */
+    public static function changesStock( array $state ): bool
+    {
+        return self::stockChanged( $state );
+    }
+
+    /**
+     * A saved variant row must send the stock the page opened with, since
+     * its stock change is measured from it.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  State.
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected static function stockLoadedRules( array $state ): array
+    {
+        $rules = [];
+
+        foreach ( (array) ( $state['variants'] ?? [] ) as $index => $variant ) {
+            if ( is_array( $variant ) && null !== ( $variant['id'] ?? null ) && '' !== $variant['id'] ) {
+                $rules[ "variants.{$index}.stock_loaded" ] = [ 'required', 'integer', 'min:-1000000', 'max:1000000' ];
+            }
+        }
+
+        return $rules;
     }
 
     /**
@@ -563,7 +637,7 @@ class VariablePanel extends ProductTypePanel
         }
 
         foreach ( (array) ( $state['variants'] ?? [] ) as $variant ) {
-            if ( null !== ( $variant['id'] ?? null ) && is_numeric( $variant['stock'] ?? null ) && (int) $variant['stock'] !== (int) ( $variant['stock_loaded'] ?? 0 ) ) {
+            if ( is_array( $variant ) && null !== ( $variant['id'] ?? null ) && is_numeric( $variant['stock'] ?? null ) && (int) $variant['stock'] !== (int) ( $variant['stock_loaded'] ?? 0 ) ) {
                 return true;
             }
         }

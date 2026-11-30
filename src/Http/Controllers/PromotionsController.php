@@ -92,7 +92,7 @@ class PromotionsController extends Controller
     {
         $this->authorizeEcommerce( 'create', Promotion::class );
 
-        return Inertia::render( Pages::PROMOTIONS_FORM, ( new PromotionPresenter( null, $request->user() ) )->props( (string) $request->query( 'tab', 'details' ) ) );
+        return Inertia::render( Pages::PROMOTIONS_FORM, ( new PromotionPresenter( null, $request->user() ) )->props( PromotionPresenter::queryString( 'tab', 'details' ) ) );
     }
 
     /**
@@ -121,7 +121,7 @@ class PromotionsController extends Controller
 
         $this->authorizeEcommerce( 'view', $model );
 
-        return Inertia::render( Pages::PROMOTIONS_FORM, ( new PromotionPresenter( $model, $request->user() ) )->props( (string) $request->query( 'tab', 'details' ) ) );
+        return Inertia::render( Pages::PROMOTIONS_FORM, ( new PromotionPresenter( $model, $request->user() ) )->props( PromotionPresenter::queryString( 'tab', 'details' ) ) );
     }
 
     /**

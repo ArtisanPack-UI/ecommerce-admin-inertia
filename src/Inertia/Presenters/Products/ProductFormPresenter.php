@@ -216,10 +216,23 @@ final class ProductFormPresenter
      */
     private function previews( array $values ): array
     {
+        $mediaIds = [];
+
+        foreach ( (array) $values['gallery'] as $row ) {
+            if ( is_numeric( $row['media_id'] ?? null ) ) {
+                $mediaIds[] = (int) $row['media_id'];
+            }
+        }
+
+        if ( is_numeric( $values['featuredMediaId'] ?? null ) ) {
+            $mediaIds[] = (int) $values['featuredMediaId'];
+        }
+
+        $urls    = $this->mediaPreviews( $mediaIds );
         $gallery = [];
 
         foreach ( (array) $values['gallery'] as $row ) {
-            $url = is_numeric( $row['media_id'] ?? null ) ? $this->mediaPreview( (int) $row['media_id'] ) : ProductMedia::safeUrl( $row['image_url'] ?? null );
+            $url = is_numeric( $row['media_id'] ?? null ) ? ( $urls[ (int) $row['media_id'] ] ?? null ) : ProductMedia::safeUrl( $row['image_url'] ?? null );
 
             if ( null !== $url ) {
                 $gallery[ (string) $row['uid'] ] = $url;
@@ -228,35 +241,43 @@ final class ProductFormPresenter
 
         return [
             'featured' => is_numeric( $values['featuredMediaId'] ?? null )
-                ? $this->mediaPreview( (int) $values['featuredMediaId'] )
+                ? ( $urls[ (int) $values['featuredMediaId'] ] ?? null )
                 : ProductMedia::safeUrl( $values['featuredImageUrl'] ?? null ),
             'gallery'  => (object) $gallery,
         ];
     }
 
     /**
-     * A saved media item's thumbnail URL.
+     * Thumbnail URLs of saved media items, by id, looked up in one batch.
+     * Media the product doesn't already use is left out unless the user may
+     * view it.
      *
      * @since 1.0.0
      *
-     * @param  int  $mediaId  The media id.
+     * @param  array<int, int>  $mediaIds  The media ids.
      *
-     * @return string|null
+     * @return array<int, string>
      */
-    private function mediaPreview( int $mediaId ): ?string
+    private function mediaPreviews( array $mediaIds ): array
     {
-        if ( null === $this->product || ! function_exists( 'apGetMediaUrl' ) ) {
-            return null;
+        $mediaIds = array_values( array_unique( $mediaIds ) );
+
+        if ( null === $this->product || [] === $mediaIds || ! function_exists( 'apGetMediaUrl' ) ) {
+            return [];
         }
 
-        $saved = (int) $this->product->featured_image_media_id === $mediaId
-            || $this->product->images()->where( 'media_id', $mediaId )->exists();
+        $saved = $this->product->images()->whereNotNull( 'media_id' )->pluck( 'media_id' )->map( static fn ( mixed $id ): int => (int) $id )->all();
 
-        if ( ! $saved && ! DigitalDisks::canViewMedia( $mediaId ) ) {
-            return null;
+        if ( null !== $this->product->featured_image_media_id ) {
+            $saved[] = (int) $this->product->featured_image_media_id;
         }
 
-        return ProductMedia::mediaUrl( $mediaId );
+        $allowed = array_values( array_filter(
+            $mediaIds,
+            static fn ( int $id ): bool => in_array( $id, $saved, true ) || DigitalDisks::canViewMedia( $id ),
+        ) );
+
+        return ProductMedia::mediaUrls( $allowed );
     }
 
     /**

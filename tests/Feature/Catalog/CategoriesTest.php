@@ -94,6 +94,23 @@ it( 'is denied without product.viewAny', function (): void {
     $this->get( route( 'artisanpack.ecommerce.admin.categories.index' ) )->assertForbidden();
 } );
 
+it( 'refuses the category writes and their dialogs without product.viewAny', function (): void {
+    $category = ProductCategory::factory()->create( [ 'name' => 'Mugs' ] );
+    $keys     = [ 'category' => $category->id ];
+
+    Gate::define( 'ecommerce.product.viewAny', static fn (): bool => false );
+
+    $this->post( route( 'artisanpack.ecommerce.admin.categories.store' ), [ 'name' => 'Cups' ] )->assertForbidden();
+    $this->getJson( route( 'artisanpack.ecommerce.admin.categories.edit', $keys ) )->assertForbidden();
+    $this->put( route( 'artisanpack.ecommerce.admin.categories.update', $keys ), [ 'name' => 'Cups' ] )->assertForbidden();
+    $this->post( route( 'artisanpack.ecommerce.admin.categories.move', $keys ), [ 'direction' => 'down' ] )->assertForbidden();
+    $this->getJson( route( 'artisanpack.ecommerce.admin.categories.deletion', $keys ) )->assertForbidden();
+    $this->delete( route( 'artisanpack.ecommerce.admin.categories.destroy', $keys ), [ 'token' => 'x' ] )->assertForbidden();
+
+    expect( $category->refresh()->name )->toBe( 'Mugs' )
+        ->and( ProductCategory::query()->count() )->toBe( 1 );
+} );
+
 it( 'leaves out the write controls without the write abilities and refuses the writes', function (): void {
     Gate::define( 'ecommerce.product.create', static fn (): bool => false );
     Gate::define( 'ecommerce.product.update', static fn (): bool => false );

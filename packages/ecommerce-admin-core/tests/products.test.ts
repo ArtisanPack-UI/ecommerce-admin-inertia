@@ -51,6 +51,7 @@ describe('productFormTabFor', () => {
     ['publishedAt', 'general'],
     ['prices.1.starts_at', 'pricing'],
     ['stockReason', 'inventory'],
+    ['stockToken', 'inventory'],
     ['dimUnit', 'shipping'],
     ['taxClassKey', 'tax'],
     ['tagNames', 'organization'],

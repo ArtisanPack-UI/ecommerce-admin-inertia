@@ -98,6 +98,8 @@ class ReviewsController extends Controller
      */
     public function show( Request $request, string $review ): JsonResponse
     {
+        $this->authorizeEcommerce( 'viewAny', ProductReview::class );
+
         $model = ProductReview::query()->with( [ 'product:id,name', 'order:id,order_number', 'media' ] )->find( (int) $review );
 
         if ( null === $model ) {

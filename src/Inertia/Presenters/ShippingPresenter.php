@@ -477,7 +477,8 @@ final class ShippingPresenter
             'label'         => $label,
             'key'           => $key,
             'typeLabel'     => self::methodTypeLabel( $key ),
-            'knownType'     => self::isKnownMethodKey( $key ),
+            'knownType'     => $known = self::isKnownMethodKey( $key ),
+            'typeOptions'   => $known ? null : ControlOptions::from( self::methodTypeOptions( $key ) ),
             'taxClassLabel' => null === $class
                 ? __( 'Tax class: shipping default' )
                 : __( 'Tax class: :class', [ 'class' => $taxClassLabels[ $class ] ?? $class ] ),

@@ -136,9 +136,14 @@ export interface RuleBuilderList {
 /**
  * The rule builder (`Support\RuleBuilder::present()`).
  *
- * Post the rows as `rules[{list}][{index}] = { type, config }`. Errors come
- * back as `rules.{list}.{index}.type`, `rules.{list}.{index}.config.{field}`
- * and `rules.{list}` (too many rows).
+ * Post every list, even an empty one, as
+ * `rules[{list}][{index}] = { type, config }`: saving replaces the stored
+ * rules, and a missing list or malformed row is refused. A type whose form
+ * is in `json` mode posts `config` as a JSON object string (at most 20000
+ * characters). Errors come back
+ * by the posted index as `rules.{list}.{index}.type`,
+ * `rules.{list}.{index}.config`, `rules.{list}.{index}.config.{field}` and
+ * `rules.{list}` (missing, or too many rows).
  *
  * @since 1.0.0
  */
@@ -204,6 +209,8 @@ export interface PromotionCouponRow {
   updateUrl: string | null;
   /** `DELETE` `{ token: deleteToken }` here to delete it, after confirming. */
   deleteUrl: string | null;
+  /** The one-shot token deleting this code sends; null without `coupon.delete`. */
+  deleteToken: string | null;
 }
 
 /**
@@ -235,8 +242,6 @@ export interface PromotionCouponsProps {
     /** `GET` the CSV of every code (outside Inertia). */
     export: string | null;
   };
-  /** The one-shot token a code's delete sends. */
-  deleteToken: string | null;
   limits: {
     maxGenerate: number;
     maxLength: number;

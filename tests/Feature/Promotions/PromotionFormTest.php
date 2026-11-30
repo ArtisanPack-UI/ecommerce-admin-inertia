@@ -13,8 +13,11 @@ use ArtisanPackUI\Ecommerce\Models\PromotionCondition;
 use ArtisanPackUI\Ecommerce\Registries\PromotionConditionRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Promotions\PromotionPresenter;
 use ArtisanPackUI\EcommerceAdminInertia\Support\RuleBuilder;
+use ArtisanPackUI\EcommerceAdminInertia\Support\RuleSummary;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach( function (): void {
@@ -132,6 +135,10 @@ describe( 'details', function (): void {
         $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => 999 ] ), promotionPayload() )->assertForbidden();
     } );
 
+    it( 'answers 404 for a missing promotion before validating the save', function (): void {
+        $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => 999 ] ), [] )->assertNotFound();
+    } );
+
     it( 'keeps a name and description with angle brackets intact', function (): void {
         $promotion = Promotion::factory()->create( [ 'name' => 'Spring', 'key' => 'spring' ] );
 
@@ -245,6 +252,15 @@ describe( 'details', function (): void {
             ->and( promotionForm( null, [ 'tab' => 'usage' ] )['tab'] )->toBe( 'details' );
     } );
 
+    it( 'falls back to the defaults for array tab and code parameters', function (): void {
+        $promotion = Promotion::factory()->coupon()->create();
+
+        $this->get( route( 'artisanpack.ecommerce.admin.promotions.edit', [ 'promotion' => $promotion->id ] ) . '?tab[]=x&code[]=y' )->assertOk();
+        $this->get( route( 'artisanpack.ecommerce.admin.promotions.create' ) . '?tab[]=x' )->assertOk();
+
+        expect( promotionForm( $promotion, [ 'tab' => [ 'coupons' ] ] )['tab'] )->toBe( 'details' );
+    } );
+
     it( 'leads the edit page with the state and source badges', function (): void {
         $promotion = Promotion::factory()->coupon()->create( [ 'name' => 'Fall sale', 'is_active' => true, 'starts_at' => null, 'ends_at' => null ] );
 
@@ -340,12 +356,49 @@ describe( 'rule builder', function (): void {
             ->and( $actions['free-shipping']['label'] )->toBe( 'Free shipping' );
     } );
 
+    it( 'saves a schema-less row\'s JSON settings, and refuses settings that are not a JSON object', function (): void {
+        app( PromotionConditionRegistry::class )->register( 'has-points', new class implements PromotionConditionContract {
+            public function key(): string
+            {
+                return 'has-points';
+            }
+
+            public function label(): string
+            {
+                return 'Customer has loyalty points';
+            }
+
+            public function evaluate( Cart $cart, array $config ): bool
+            {
+                return true;
+            }
+        } );
+
+        $promotion = Promotion::factory()->create( [ 'key' => 'points' ] );
+        PromotionCondition::factory()->create( [ 'promotion_id' => $promotion->id, 'type' => 'customer-first-order', 'config' => [] ] );
+        $url  = route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => $promotion->id ] );
+        $save = fn ( mixed $config ) => $this->put( $url, promotionPayload( [
+            'key'   => 'points',
+            'rules' => [ 'conditions' => [ [ 'type' => 'has-points', 'config' => $config ] ], 'actions' => [] ],
+        ] ) );
+
+        foreach ( [ 'not json', '[1, 2]', '"text"', '12', '', str_pad( '{"a": "', RuleBuilder::MAX_CONFIG_JSON, 'x' ) . '"}', [ 'min' => 5 ] ] as $bad ) {
+            $save( $bad )->assertSessionHasErrors( 'rules.conditions.0.config' );
+        }
+
+        expect( $promotion->conditions()->pluck( 'type' )->all() )->toBe( [ 'customer-first-order' ] );
+
+        $save( '{"min": 5}' )->assertSessionHasNoErrors();
+
+        expect( $promotion->conditions()->sole()->config )->toBe( [ 'min' => 5 ] );
+    } );
+
     it( 'saves rules in the order posted', function (): void {
         $promotion = Promotion::factory()->create( [ 'key' => 'ordered' ] );
 
         $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => $promotion->id ] ), promotionPayload( [
             'key'   => 'ordered',
-            'rules' => [ 'actions' => [
+            'rules' => [ 'conditions' => [], 'actions' => [
                 [ 'type' => 'fixed-off-cart', 'config' => [ 'amount' => 250 ] ],
                 [ 'type' => 'free-shipping' ],
             ] ],
@@ -366,7 +419,7 @@ describe( 'rule builder', function (): void {
 
     it( 'validates each row before saving', function (): void {
         $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [
-            'rules' => [ 'actions' => [
+            'rules' => [ 'conditions' => [], 'actions' => [
                 [ 'type' => 'free-shipping' ],
                 [ 'type' => 'percent-off-cart', 'config' => [ 'percent' => '' ] ],
             ] ],
@@ -385,22 +438,22 @@ describe( 'rule builder', function (): void {
 
         $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => $promotion->id ] ), promotionPayload( [
             'key'   => 'gone',
-            'rules' => [ 'conditions' => [ [ 'type' => 'gone-satellite', 'config' => '{}' ] ] ],
+            'rules' => [ 'conditions' => [ [ 'type' => 'gone-satellite', 'config' => '{}' ] ], 'actions' => [] ],
         ] ) )->assertSessionHasErrors( [ 'rules.conditions.0.type' => 'This is no longer available. Remove it.' ] );
     } );
 
     it( 'caps each list at the most rows a list accepts', function (): void {
         $rows = array_fill( 0, RuleBuilder::MAX_RULES + 1, [ 'type' => 'free-shipping' ] );
 
-        $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [ 'rules' => [ 'actions' => $rows ] ] ) )
+        $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [ 'rules' => [ 'conditions' => [], 'actions' => $rows ] ] ) )
             ->assertSessionHasErrors( [ 'rules.actions' => 'A list can have at most 20 rows.' ] );
     } );
 
-    it( 'drops forged rows and unknown lists', function (): void {
+    it( 'ignores unknown lists', function (): void {
         $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [
             'rules' => [
                 'bogus'      => [ [ 'type' => 'min-subtotal', 'config' => [ 'amount' => 1 ] ] ],
-                'conditions' => [ 'not a row', [ 'config' => [] ], [ 'type' => [ 'array' ] ], [ 'type' => 'customer-first-order', 'config' => 5 ] ],
+                'conditions' => [],
                 'actions'    => [ [ 'type' => 'free-shipping' ] ],
             ],
         ] ) )->assertSessionHasNoErrors();
@@ -409,6 +462,59 @@ describe( 'rule builder', function (): void {
 
         expect( $promotion->conditions()->count() )->toBe( 0 )
             ->and( $promotion->actions()->pluck( 'type' )->all() )->toBe( [ 'free-shipping' ] );
+    } );
+
+    it( 'refuses malformed rows by their posted place, and keeps the stored rules', function (): void {
+        $promotion = Promotion::factory()->create( [ 'key' => 'kept' ] );
+        PromotionCondition::factory()->create( [ 'promotion_id' => $promotion->id, 'type' => 'customer-first-order', 'config' => [] ] );
+
+        $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => $promotion->id ] ), promotionPayload( [
+            'key'   => 'kept',
+            'rules' => [
+                'conditions' => [ 'not a row', [ 'config' => [] ], [ 'type' => [ 'array' ] ], [ 'type' => 'customer-first-order', 'config' => 5 ] ],
+                'actions'    => [],
+            ],
+        ] ) )->assertSessionHasErrors( [ 'rules.conditions.0', 'rules.conditions.1.type', 'rules.conditions.2.type', 'rules.conditions.3.config' ] );
+
+        expect( $promotion->conditions()->pluck( 'type' )->all() )->toBe( [ 'customer-first-order' ] );
+    } );
+
+    it( 'keys a row\'s errors by its posted place', function (): void {
+        $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [
+            'rules' => [ 'conditions' => [], 'actions' => [
+                [ 'type' => 'free-shipping' ],
+                [ 'type' => 'free-shipping' ],
+                [ 'type' => 'percent-off-cart', 'config' => [ 'percent' => '' ] ],
+            ] ],
+        ] ) )->assertSessionHasErrors( [ 'rules.actions.2.config.percent' ] );
+    } );
+
+    it( 'refuses a save that leaves out a list or the rules, and keeps the stored rules', function ( array $rules ): void {
+        $promotion = Promotion::factory()->create( [ 'key' => 'partial' ] );
+        PromotionCondition::factory()->create( [ 'promotion_id' => $promotion->id, 'type' => 'customer-first-order', 'config' => [] ] );
+        PromotionAction::factory()->create( [ 'promotion_id' => $promotion->id, 'type' => 'free-shipping', 'config' => [] ] );
+
+        $payload = promotionPayload( [ 'key' => 'partial' ] );
+        unset( $payload['rules'] );
+
+        $this->put( route( 'artisanpack.ecommerce.admin.promotions.update', [ 'promotion' => $promotion->id ] ), $payload + $rules )
+            ->assertSessionHasErrors();
+
+        expect( $promotion->conditions()->count() )->toBe( 1 )
+            ->and( $promotion->actions()->count() )->toBe( 1 );
+    } )->with( [
+        'no rules'      => [ [] ],
+        'no conditions' => [ [ 'rules' => [ 'actions' => [ [ 'type' => 'free-shipping' ] ] ] ] ],
+        'no actions'    => [ [ 'rules' => [ 'conditions' => [] ] ] ],
+        'not a list'    => [ [ 'rules' => [ 'conditions' => 'nope', 'actions' => [] ] ] ],
+    ] );
+
+    it( 'counts the rows before checking each one', function (): void {
+        $rows = array_fill( 0, 2000, [ 'type' => 'percent-off-cart', 'config' => [ 'percent' => '' ] ] );
+
+        $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [ 'rules' => [ 'conditions' => [], 'actions' => $rows ] ] ) )
+            ->assertSessionHasErrors( [ 'rules.actions' => 'A list can have at most 20 rows.' ] )
+            ->assertSessionDoesntHaveErrors( [ 'rules.actions.0.config.percent' ] );
     } );
 
     it( 'saves a cart-contains-category condition with match any', function (): void {
@@ -426,7 +532,7 @@ describe( 'rule builder', function (): void {
 
     it( 'requires a percent on percent-off-cart', function (): void {
         $this->post( route( 'artisanpack.ecommerce.admin.promotions.store' ), promotionPayload( [
-            'rules' => [ 'actions' => [ [ 'type' => 'percent-off-cart', 'config' => [] ] ] ],
+            'rules' => [ 'conditions' => [], 'actions' => [ [ 'type' => 'percent-off-cart', 'config' => [] ] ] ],
         ] ) )->assertSessionHasErrors( [ 'rules.actions.0.config.percent' ] );
 
         expect( Promotion::query()->count() )->toBe( 0 );
@@ -485,5 +591,32 @@ describe( 'rule builder', function (): void {
         Gate::define( 'ecommerce.promotion.update', static fn (): bool => false );
 
         $this->postJson( route( 'artisanpack.ecommerce.admin.promotions.rules.summary' ), [ 'rules' => [] ] )->assertForbidden();
+    } );
+
+    it( 'reads at most the validator\'s cap of ids and strings from an unsaved row', function (): void {
+        $categories = range( 1, 5000 );
+
+        DB::enableQueryLog();
+
+        $response = $this->postJson( route( 'artisanpack.ecommerce.admin.promotions.rules.summary' ), [
+            'rules' => [ 'conditions' => [ [ 'type' => 'cart-contains-category', 'config' => [ 'category_ids' => $categories, 'match' => 'any' ] ] ], 'actions' => [] ],
+        ] )->assertOk();
+
+        $bindings = collect( DB::getQueryLog() )->map( static fn ( array $query ): int => count( $query['bindings'] ) )->max();
+
+        expect( $bindings )->toBeLessThanOrEqual( RuleSummary::MAX_VALUES )
+            ->and( $response->json( 'descriptions.conditions.0' ) )->toBeString();
+    } );
+
+    it( 'does not count the summary preview toward the admin mutation limit', function (): void {
+        config()->set( 'artisanpack.ecommerce.rate_limits.admin.mutate.per_user', 1 );
+        RateLimiter::clear( 'ecommerce.admin.mutate' );
+
+        $url  = route( 'artisanpack.ecommerce.admin.promotions.rules.summary' );
+        $body = [ 'rules' => [ 'conditions' => [], 'actions' => [] ] ];
+
+        $this->postJson( $url, $body )->assertOk();
+        $this->postJson( $url, $body )->assertOk();
+        $this->postJson( $url, $body )->assertOk();
     } );
 } );

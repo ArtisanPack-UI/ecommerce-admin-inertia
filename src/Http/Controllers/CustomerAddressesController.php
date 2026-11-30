@@ -157,7 +157,7 @@ class CustomerAddressesController extends Controller
 
                 return true;
             },
-            $request->customer(),
+            $model,
         );
 
         if ( true === $deleted ) {

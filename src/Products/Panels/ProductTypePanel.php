@@ -101,6 +101,38 @@ abstract class ProductTypePanel
     }
 
     /**
+     * Each saved row's stock the page opened with, by id, for a panel that
+     * keeps stock of its own (variants). The product form's stock token is
+     * signed over these, so a client can't choose the quantity a stock
+     * change is measured from.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  The panel state.
+     *
+     * @return array<int, int>
+     */
+    public static function loadedStock( array $state ): array
+    {
+        return [];
+    }
+
+    /**
+     * Whether the submitted state changes stock the panel keeps (a save
+     * that does spends the product form's stock token).
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  The submitted state.
+     *
+     * @return bool
+     */
+    public static function changesStock( array $state ): bool
+    {
+        return false;
+    }
+
+    /**
      * Extra props the client component needs.
      *
      * @since 1.0.0

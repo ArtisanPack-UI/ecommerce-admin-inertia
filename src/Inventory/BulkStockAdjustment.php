@@ -217,12 +217,13 @@ final class BulkStockAdjustment
             $stockable = StockLevels::preloadedStockable( $lookup, $sku );
             $item      = null === $stockable ? null : StockLevels::preloadedItem( $lookup, $stockable );
             $quantity  = (string) $row['quantity'];
+            $refused   = ! Authorization::allows( $this->user, 'inventory.adjust', $item );
             $error     = match ( true ) {
                 '' === trim( $sku )                                                                          => __( 'The SKU is missing.' ),
                 null === $stockable                                                                          => __( 'No product or variant has this SKU.' ),
                 StockLevels::stockableIsReadOnly( $stockable )                                               => __( 'This product\'s type is not installed, so its stock cannot be changed here.' ),
                 $stockable instanceof Product && ! StockLevels::typeTracksStock( (string) $stockable->type ) => __( 'This product type has no stock of its own.' ),
-                ! Authorization::allows( $this->user, 'inventory.adjust', $item )                            => __( 'You may not adjust this item\'s stock.' ),
+                $refused                                                                                     => __( 'You may not adjust this item\'s stock.' ),
                 ! in_array( $mode, StockLevels::MODES, true )                                                => __( 'The mode must be "delta" or "set".' ),
                 1 !== preg_match( '/^-?\d{1,7}$/', $quantity )                                               => __( 'The quantity must be a whole number.' ),
                 abs( (int) $quantity ) > self::MAX_ADJUST                                                    => __( 'The quantity must be from :min to :max.', [ 'min' => -self::MAX_ADJUST, 'max' => self::MAX_ADJUST ] ),
@@ -242,7 +243,8 @@ final class BulkStockAdjustment
                 'line'      => (int) $row['__line'],
                 'sku'       => $sku,
                 'label'     => null === $stockable ? '' : StockLevels::stockableLabel( $stockable ),
-                'on_hand'   => $onHand,
+                // A row the user may not adjust doesn't reveal its stock.
+                'on_hand'   => $refused ? null : $onHand,
                 'change'    => $change,
                 'result'    => null === $change ? null : $onHand + $change,
                 'error'     => $error,

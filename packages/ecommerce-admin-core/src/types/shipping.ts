@@ -51,11 +51,16 @@ export interface ShippingMethodRow {
   /** The type's name, such as "Flat rate" or "Live rates: UPS". */
   typeLabel: string;
   /**
-   * False when the type is no longer registered: it is not in the page's
-   * `typeOptions`, so add `{ value: key, label: typeLabel }` to the drawer's
-   * choices; saving needs a registered type.
+   * False when the type is no longer registered; saving then needs a
+   * registered type.
    */
   knownType: boolean;
+  /**
+   * The edit drawer's type choices when the type is no longer registered:
+   * the page's `typeOptions` plus this method's own type, so the select
+   * still shows it. Null when the type is registered (use the page's).
+   */
+  typeOptions: ControlOption[] | null;
   /** "Tax class: …" or "Tax class: shipping default". */
   taxClassLabel: string;
   active: boolean;

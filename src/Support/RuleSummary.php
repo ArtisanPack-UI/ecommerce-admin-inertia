@@ -51,6 +51,17 @@ final class RuleSummary
     public const MAX_NAMES = 3;
 
     /**
+     * The most ids or strings read from one list, matching the cap the
+     * rule forms' validation puts on a list. Unsaved rows reach the
+     * summary preview unvalidated, so this bounds its queries and response.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_VALUES = 500;
+
+    /**
      * Summarizes a promotion: its actions, then when they apply.
      *
      * @since 1.0.0
@@ -522,7 +533,9 @@ final class RuleSummary
      */
     private static function ids( mixed $values ): array
     {
-        return array_values( array_unique( array_filter( array_map( 'intval', array_filter( (array) $values, 'is_numeric' ) ), static fn ( int $id ): bool => $id > 0 ) ) );
+        $ids = array_filter( array_slice( (array) $values, 0, self::MAX_VALUES ), 'is_numeric' );
+
+        return array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn ( int $id ): bool => $id > 0 ) ) );
     }
 
     /**
@@ -536,7 +549,9 @@ final class RuleSummary
      */
     private static function strings( mixed $values ): array
     {
-        return array_values( array_filter( array_map( static fn ( mixed $value ): string => trim( (string) $value ), array_filter( (array) $values, 'is_scalar' ) ), static fn ( string $value ): bool => '' !== $value ) );
+        $values = array_filter( array_slice( (array) $values, 0, self::MAX_VALUES ), 'is_scalar' );
+
+        return array_values( array_filter( array_map( static fn ( mixed $value ): string => trim( (string) $value ), $values ), static fn ( string $value ): bool => '' !== $value ) );
     }
 
     /**

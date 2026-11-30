@@ -300,6 +300,7 @@ class InventoryController extends Controller
     {
         $model = InventoryItem::query()->with( 'stockable' )->find( (int) $item );
 
+        $this->authorizeEcommerceAbility( 'inventory.viewAny' );
         $this->authorizeEcommerceAbility( 'inventory.adjust', $model );
 
         abort_if( null === $model || StockLevels::isReadOnly( $model ), 404 );

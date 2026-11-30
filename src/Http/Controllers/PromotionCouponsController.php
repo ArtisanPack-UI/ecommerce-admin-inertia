@@ -37,7 +37,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * The codes of a `coupon` promotion (ecommerce-admin-livewire's
  * `Promotions\CouponsPanel`): add, rename and delete codes, bulk-generate
- * them, and export them to CSV. The list itself is the promotion form's lazy
+ * them, and export them to CSV. The list itself is the promotion form's
  * `coupons` prop.
  *
  * Codes are unique across the store and stored normalized (trimmed and
@@ -141,7 +141,7 @@ class PromotionCouponsController extends Controller
             $code->delete();
 
             return true;
-        }, $model );
+        }, $code );
 
         if ( true === $deleted ) {
             Toasts::success( __( 'Code :code deleted. It no longer works at checkout.', [ 'code' => $code->code ] ) );

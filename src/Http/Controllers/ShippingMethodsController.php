@@ -27,6 +27,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -57,6 +58,15 @@ class ShippingMethodsController extends Controller
      * @var string
      */
     public const CONFIG_REGISTRY = 'shipping-method';
+
+    /**
+     * The longest settings JSON a type without a config form takes.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_CONFIG_JSON = 20000;
 
     /**
      * A method type's settings form: empty for a new method or a changed
@@ -243,7 +253,8 @@ class ShippingMethodsController extends Controller
      * The method attributes to write, with the type's settings validated.
      *
      * A type without a config form takes its settings as JSON text that
-     * must decode to an object; anything else is refused on `config` (L-C1).
+     * must decode to an object of at most {@see self::MAX_CONFIG_JSON}
+     * characters; anything else is refused on `config` (L-C1).
      *
      * @since 1.0.0
      *
@@ -258,7 +269,10 @@ class ShippingMethodsController extends Controller
         $key = (string) $request->validated( 'key' );
 
         if ( ! app( ConfigFormRegistry::class )->has( self::CONFIG_REGISTRY, $key ) ) {
-            $raw     = $request->input( 'config' );
+            $raw = $request->input( 'config' );
+
+            Validator::make( [ 'config' => $raw ], [ 'config' => [ 'nullable', 'string', 'max:' . self::MAX_CONFIG_JSON ] ] )->validate();
+
             $decoded = is_string( $raw ) ? json_decode( $raw, true ) : null;
 
             if ( ! is_array( $decoded ) || ( array_is_list( $decoded ) && [] !== $decoded ) ) {

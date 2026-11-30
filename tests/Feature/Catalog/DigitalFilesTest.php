@@ -114,6 +114,19 @@ it( 'is denied without digitalFile.viewAny', function (): void {
     $this->get( route( 'artisanpack.ecommerce.admin.digital-files.index' ) )->assertForbidden();
 } );
 
+it( 'refuses to create or edit files without digitalFile.viewAny', function (): void {
+    $file = DigitalFile::factory()->create( [ 'label' => 'Manual' ] );
+
+    Gate::define( 'ecommerce.digitalFile.viewAny', static fn (): bool => false );
+
+    $this->getJson( route( 'artisanpack.ecommerce.admin.digital-files.edit', [ 'file' => $file->id ] ) )->assertForbidden();
+    $this->put( route( 'artisanpack.ecommerce.admin.digital-files.update', [ 'file' => $file->id ] ), [ 'label' => 'Guide' ] )->assertForbidden();
+    storeDigitalFile( [ 'label' => 'Guide', 'path' => 'files/guide.pdf' ] )->assertForbidden();
+
+    expect( $file->refresh()->label )->toBe( 'Manual' )
+        ->and( DigitalFile::query()->count() )->toBe( 1 );
+} );
+
 it( 'filters by product and searches by label', function (): void {
     $book = Product::factory()->digital()->create( [ 'name' => 'Cookbook' ] );
     DigitalFile::factory()->create( [ 'product_id' => $book->id, 'label' => 'Cookbook PDF' ] );

@@ -29,6 +29,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -186,7 +187,7 @@ class ProductImportsController extends Controller
         } );
         $state['status']  = 'checked';
 
-        return $this->toImport( ProductImports::save( $state ) );
+        return $this->toImport( self::saveChecked( $state ) );
     }
 
     /**
@@ -240,7 +241,8 @@ class ProductImportsController extends Controller
     }
 
     /**
-     * Resumes a stopped import from the next row.
+     * Resumes a stopped import from the next row (needs the resume token,
+     * so a double submit queues it once).
      *
      * @since 1.0.0
      *
@@ -254,7 +256,13 @@ class ProductImportsController extends Controller
         $state = $this->findOrFail( $request, $import );
 
         if ( 'failed' === $state['status'] && $state['processed'] < $state['total'] && ProductImports::hasSource( $state ) ) {
-            ProductImports::dispatch( $state );
+            ActionGuard::run(
+                (string) $request->input( 'token' ),
+                ProductImportPresenter::TOKEN_CONTEXT,
+                'resume',
+                static fn (): array => ProductImports::dispatch( $state ),
+                (string) $state['id'],
+            );
         }
 
         return $this->toImport( $state );
@@ -403,5 +411,38 @@ class ProductImportsController extends Controller
     private function toImport( array $state ): RedirectResponse
     {
         return redirect()->to( AdminRoutes::url( 'products.import', [ 'import' => (string) $state['id'] ] ), 303 );
+    }
+
+    /**
+     * Saves a dry run's result, unless the import moved on while the dry
+     * run was going (applied from another tab, say): the state is re-read
+     * under the import's lock and kept when it is no longer at the mapping
+     * or checked step.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $state  The checked state.
+     *
+     * @return array<string, mixed> The saved state, or the newer one.
+     */
+    private static function saveChecked( array $state ): array
+    {
+        $lock = Cache::lock( ProductImports::lockKey( (string) $state['id'] ), 10 );
+
+        if ( ! $lock->get() ) {
+            return ProductImports::find( (string) $state['id'] ) ?? $state;
+        }
+
+        try {
+            $current = ProductImports::find( (string) $state['id'] );
+
+            if ( null === $current || ! in_array( $current['status'], [ 'mapping', 'checked' ], true ) ) {
+                return $current ?? $state;
+            }
+
+            return ProductImports::save( $state );
+        } finally {
+            $lock->release();
+        }
     }
 }

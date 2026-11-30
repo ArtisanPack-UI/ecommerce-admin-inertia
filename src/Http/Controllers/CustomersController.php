@@ -113,14 +113,15 @@ class CustomersController extends Controller
      */
     public function update( UpdateCustomerRequest $request ): RedirectResponse
     {
-        $data = $request->validated();
+        // Only the fields sent change, so a partial PATCH can't clear the
+        // name or withdraw marketing consent by leaving them out.
+        $profile = [];
 
-        app( CustomerService::class )->updateProfile( $request->customer(), [
-            'first_name'        => (string) ( $data['first_name'] ?? '' ),
-            'last_name'         => (string) ( $data['last_name'] ?? '' ),
-            'phone'             => (string) ( $data['phone'] ?? '' ),
-            'accepts_marketing' => (bool) ( $data['accepts_marketing'] ?? false ),
-        ] );
+        foreach ( $request->validated() as $field => $value ) {
+            $profile[ $field ] = 'accepts_marketing' === $field ? (bool) $value : (string) ( $value ?? '' );
+        }
+
+        app( CustomerService::class )->updateProfile( $request->customer(), $profile );
 
         Toasts::success( __( 'Customer saved.' ) );
 

@@ -36,6 +36,10 @@ class SaveTagRequest extends CatalogRequest
      */
     public function authorize(): bool
     {
+        if ( ! $this->viewsScreen( 'tags' ) ) {
+            return false;
+        }
+
         return null === $this->route( 'tag' )
             ? Gate::forUser( $this->user() )->allows( 'create', Product::class )
             : $this->allows( 'product.update' );

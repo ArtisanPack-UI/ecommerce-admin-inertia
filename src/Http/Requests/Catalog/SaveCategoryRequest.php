@@ -57,6 +57,10 @@ class SaveCategoryRequest extends CatalogRequest
      */
     public function authorize(): bool
     {
+        if ( ! $this->viewsScreen( 'categories' ) ) {
+            return false;
+        }
+
         return null === $this->route( 'category' )
             ? Gate::forUser( $this->user() )->allows( 'create', Product::class )
             : $this->allows( 'product.update' );

@@ -282,6 +282,7 @@ export interface InventoryBulkReportRow {
   sku: string;
   /** The product (and variant). */
   label: string;
+  /** Null when the SKU matched nothing or the user may not adjust that item. */
   onHand: number | null;
   change: number | null;
   result: number | null;

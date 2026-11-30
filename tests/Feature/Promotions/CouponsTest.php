@@ -34,6 +34,19 @@ function couponsProp( Promotion $promotion, array $query = [] ): array
 }
 
 /**
+ * The delete token the coupons prop gives one code.
+ *
+ * @param  Promotion  $promotion  The promotion.
+ * @param  Coupon     $coupon     The code.
+ *
+ * @return string
+ */
+function couponToken( Promotion $promotion, Coupon $coupon ): string
+{
+    return (string) collect( couponsProp( $promotion )['codes'] )->firstWhere( 'id', $coupon->id )['deleteToken'];
+}
+
+/**
  * A coupons route.
  *
  * @param  string                $name        The route name after `promotions.coupons.`.
@@ -66,7 +79,8 @@ it( 'lists the promotion\'s codes and how many there are', function (): void {
             'generate' => couponsRoute( 'generate', $this->promotion ),
             'export'   => couponsRoute( 'export', $this->promotion ),
         ] )
-        ->and( $props['deleteToken'] )->toBeString();
+        ->and( $props['codes'][0]['deleteToken'] )->toBeString()
+        ->and( $props )->not->toHaveKey( 'deleteToken' );
 } );
 
 it( 'adds a code, normalized', function (): void {
@@ -113,7 +127,7 @@ it( 'ignores codes from other promotions', function (): void {
     $other = Coupon::factory()->create( [ 'code' => 'NOTYOURS' ] );
 
     $this->patch( couponsRoute( 'update', $this->promotion, [ 'coupon' => $other->id ] ), [ 'code' => 'MINE' ] )->assertSessionHasNoErrors();
-    $this->delete( couponsRoute( 'destroy', $this->promotion, [ 'coupon' => $other->id ] ), [ 'token' => couponsProp( $this->promotion )['deleteToken'] ] );
+    $this->delete( couponsRoute( 'destroy', $this->promotion, [ 'coupon' => $other->id ] ), [ 'token' => 'forged' ] );
 
     expect( $other->fresh()->code )->toBe( 'NOTYOURS' );
 } );
@@ -125,7 +139,7 @@ it( 'deletes a leaked code with the action token, once', function (): void {
 
     expect( Coupon::query()->whereKey( $coupon->id )->exists() )->toBeTrue();
 
-    $token = couponsProp( $this->promotion )['deleteToken'];
+    $token = couponToken( $this->promotion, $coupon );
 
     $this->delete( couponsRoute( 'destroy', $this->promotion, [ 'coupon' => $coupon->id ] ), [ 'token' => $token ] );
 
@@ -137,7 +151,9 @@ it( 'scopes the delete token to its promotion', function (): void {
     $other  = Promotion::factory()->coupon()->create();
     $coupon = Coupon::factory()->create( [ 'promotion_id' => $other->id, 'code' => 'OTHERS' ] );
 
-    $this->delete( couponsRoute( 'destroy', $other, [ 'coupon' => $coupon->id ] ), [ 'token' => couponsProp( $this->promotion )['deleteToken'] ] );
+    $mine = Coupon::factory()->create( [ 'promotion_id' => $this->promotion->id, 'code' => 'MINE1' ] );
+
+    $this->delete( couponsRoute( 'destroy', $other, [ 'coupon' => $coupon->id ] ), [ 'token' => couponToken( $this->promotion, $mine ) ] );
 
     expect( Coupon::query()->whereKey( $coupon->id )->exists() )->toBeTrue();
 } );
@@ -254,7 +270,7 @@ it( 'refuses writes without the coupon abilities', function (): void {
     $props = couponsProp( $this->promotion );
 
     expect( $props['can'] )->toMatchArray( [ 'create' => false, 'update' => false, 'delete' => false ] )
-        ->and( $props['deleteToken'] )->toBeNull()
+        ->and( $props['codes'][0]['deleteToken'] )->toBeNull()
         ->and( $props['codes'][0]['updateUrl'] )->toBeNull()
         ->and( $props['codes'][0]['deleteUrl'] )->toBeNull();
 
@@ -288,3 +304,19 @@ it( 'reports a code taken by a concurrent request instead of failing', function 
 
     expect( Coupon::query()->where( 'code', 'RACED' )->count() )->toBe( 1 );
 } );
+
+it( 'refuses one code\'s delete token for another code of the promotion', function (): void {
+    $first  = Coupon::factory()->create( [ 'promotion_id' => $this->promotion->id, 'code' => 'FIRST1' ] );
+    $second = Coupon::factory()->create( [ 'promotion_id' => $this->promotion->id, 'code' => 'SECOND1' ] );
+
+    $this->delete( couponsRoute( 'destroy', $this->promotion, [ 'coupon' => $second->id ] ), [ 'token' => couponToken( $this->promotion, $first ) ] );
+
+    expect( Coupon::query()->whereKey( [ $first->id, $second->id ] )->count() )->toBe( 2 );
+} );
+
+it( 'refuses a prefix that does not start with a letter or number', function ( string $prefix ): void {
+    $this->post( couponsRoute( 'generate', $this->promotion ), [ 'count' => 1, 'prefix' => $prefix, 'length' => 8 ] )
+        ->assertSessionHasErrors( [ 'prefix' => 'Use only letters, numbers, hyphens, and underscores, starting with a letter or number.' ] );
+
+    expect( Coupon::query()->where( 'promotion_id', $this->promotion->id )->count() )->toBe( 0 );
+} )->with( [ 'hyphen' => '-SALE', 'underscore' => '_SALE' ] );

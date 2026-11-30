@@ -330,7 +330,10 @@ class ReviewsTable extends ResourceTable
      */
     protected function filters(): array
     {
-        $statuses = [];
+        // `any` is a real option, so the table's state echoes it and later
+        // requests (paging, sorting, bulk actions, export) keep every status
+        // instead of falling back to pending.
+        $statuses = [ [ 'id' => self::ANY_STATUS, 'name' => __( 'Any' ) ] ];
 
         foreach ( ReviewsPresenter::statuses() as $id => $name ) {
             $statuses[] = [ 'id' => $id, 'name' => $name ];

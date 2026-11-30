@@ -121,6 +121,7 @@ final class ProductImportPresenter
             'reportErrors'  => array_values( array_filter( $rows, static fn ( array $row ): bool => 'error' === $row['action'] ) ),
             'reportPreview' => array_slice( array_values( array_filter( $rows, static fn ( array $row ): bool => 'error' !== $row['action'] ) ), 0, self::REPORT_PREVIEW ),
             'applyToken'    => null !== $state && 'checked' === $state['status'] ? ActionGuard::issue( self::TOKEN_CONTEXT, 'apply', (string) $state['id'] ) : null,
+            'resumeToken'   => null !== $state && 'failed' === $state['status'] && (int) $state['processed'] < (int) $state['total'] && ProductImports::hasSource( $state ) ? ActionGuard::issue( self::TOKEN_CONTEXT, 'resume', (string) $state['id'] ) : null,
             'progress'      => $progress,
             'announcement'  => self::announcement( $state, $progress ),
             'stockSkipped'  => (int) ( $state['warnings']['stock'] ?? 0 ),

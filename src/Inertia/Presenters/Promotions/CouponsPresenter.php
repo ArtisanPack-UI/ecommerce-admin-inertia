@@ -149,12 +149,13 @@ final class CouponsPresenter
             'timesUsed'   => (int) $promotion->times_used,
             'showUses'    => [] !== $usage,
             'codes'       => array_map( static fn ( Coupon $coupon ): array => [
-                'id'        => (int) $coupon->id,
-                'code'      => (string) $coupon->code,
-                'created'   => null === $coupon->created_at ? null : [ 'iso' => $coupon->created_at->toIso8601String(), 'label' => LocalizedDate::format( $coupon->created_at ) ],
-                'uses'      => isset( $usage[ $coupon->code ] ) ? (int) $usage[ $coupon->code ] : null,
-                'updateUrl' => $canUpdate ? self::url( 'promotions.coupons.update', $promotion, $coupon ) : null,
-                'deleteUrl' => $canDelete ? self::url( 'promotions.coupons.destroy', $promotion, $coupon ) : null,
+                'id'          => (int) $coupon->id,
+                'code'        => (string) $coupon->code,
+                'created'     => null === $coupon->created_at ? null : [ 'iso' => $coupon->created_at->toIso8601String(), 'label' => LocalizedDate::format( $coupon->created_at ) ],
+                'uses'        => isset( $usage[ $coupon->code ] ) ? (int) $usage[ $coupon->code ] : null,
+                'updateUrl'   => $canUpdate ? self::url( 'promotions.coupons.update', $promotion, $coupon ) : null,
+                'deleteUrl'   => $canDelete ? self::url( 'promotions.coupons.destroy', $promotion, $coupon ) : null,
+                'deleteToken' => $canDelete ? ActionGuard::issue( self::TOKEN_CONTEXT, 'delete-code', $coupon ) : null,
             ], $codes->items() ),
             'pagination'  => [
                 'currentPage' => $codes->currentPage(),
@@ -177,7 +178,6 @@ final class CouponsPresenter
                 'generate' => $canCreate ? self::url( 'promotions.coupons.generate', $promotion ) : null,
                 'export'   => $canExport ? self::url( 'promotions.coupons.export', $promotion ) : null,
             ],
-            'deleteToken' => $canDelete ? ActionGuard::issue( self::TOKEN_CONTEXT, 'delete-code', $promotion ) : null,
             'limits'      => [
                 'maxGenerate'     => self::MAX_GENERATE,
                 'maxLength'       => self::MAX_LENGTH,

@@ -317,6 +317,168 @@ it( 'requires a reason when a saved variant\'s stock changes', function (): void
     expect( app( ProductService::class )->inventoryItemFor( $variant )->quantity_on_hand )->toBe( 1 );
 } );
 
+it( 'applies a variant stock change once when the same save is sent twice', function (): void {
+    $product = app( ProductService::class )->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    $variant = app( ProductService::class )->createVariant( $product, [ 'sku' => 'TEE-1', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+    $values  = productFormPage( $product )['form'];
+
+    $values['panelState']['variants'][0]['stock'] = 9;
+    $values['panelState']['stock_reason']         = 'Restock';
+
+    $url = route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] );
+
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+
+    expect( app( ProductService::class )->inventoryItemFor( $variant )->quantity_on_hand )->toBe( 9 );
+} );
+
+it( 'refuses a variant stock change measured from a forged starting quantity', function (): void {
+    $product = app( ProductService::class )->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    $variant = app( ProductService::class )->createVariant( $product, [ 'sku' => 'TEE-1', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+    $values  = productFormPage( $product )['form'];
+
+    $values['panelState']['variants'][0]['stock']        = 4;
+    $values['panelState']['variants'][0]['stock_loaded'] = 1004;
+    $values['panelState']['stock_reason']                = 'Recount';
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), $values );
+
+    expect( app( ProductService::class )->inventoryItemFor( $variant )->quantity_on_hand )->toBe( 4 )
+        ->and( queuedToasts() )->toContain( 'This action has expired.' );
+} );
+
+it( 'changes a variant\'s stock in the same save that removes another variant', function (): void {
+    $service = app( ProductService::class );
+    $product = $service->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    $kept    = $service->createVariant( $product, [ 'sku' => 'TEE-A', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+    $removed = $service->createVariant( $product, [ 'sku' => 'TEE-B', 'inventory' => [ 'quantity_on_hand' => 7 ] ] );
+    $values  = productFormPage( $product )['form'];
+
+    $values['panelState']['variants'] = array_values( array_filter(
+        $values['panelState']['variants'],
+        static fn ( array $variant ): bool => $variant['id'] === $kept->id,
+    ) );
+    $values['panelState']['variants'][0]['stock'] = 9;
+    $values['panelState']['stock_reason']         = 'Recount';
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), $values )->assertSessionHasNoErrors();
+
+    expect( app( ProductService::class )->inventoryItemFor( $kept )->quantity_on_hand )->toBe( 9 )
+        ->and( ProductVariant::query()->whereKey( $removed->id )->exists() )->toBeFalse()
+        ->and( queuedToasts() )->toContain( 'Product saved.' );
+} );
+
+it( 'changes stock after the product\'s type changed while the page was open', function (): void {
+    $service = app( ProductService::class );
+    $product = $service->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    $service->createVariant( $product, [ 'sku' => 'TEE-A', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+    $values = productFormPage( $product )['form'];
+
+    $product->variants()->delete();
+    Product::query()->whereKey( $product->id )->update( [ 'type' => 'simple' ] );
+
+    $values['quantity']    = 6;
+    $values['stockReason'] = 'Counted';
+    unset( $values['panelState'] );
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), $values )->assertSessionHasNoErrors();
+
+    expect( app( ProductService::class )->inventoryItemFor( $product->refresh() )->quantity_on_hand )->toBe( 6 )
+        ->and( queuedToasts() )->toContain( 'Product saved.' );
+} );
+
+it( 'refuses a stock change for a saved variant the page did not open with', function (): void {
+    $service = app( ProductService::class );
+    $product = $service->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    $service->createVariant( $product, [ 'sku' => 'TEE-A', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+    $values = productFormPage( $product )['form'];
+    $late   = $service->createVariant( $product, [ 'sku' => 'TEE-B', 'inventory' => [ 'quantity_on_hand' => 2 ] ] );
+
+    $values['panelState']['variants'][]   = [ ...$values['panelState']['variants'][0], 'id' => $late->id, 'sku' => 'TEE-B', 'options' => [], 'stock' => 50, 'stock_loaded' => 2 ];
+    $values['panelState']['stock_reason'] = 'Recount';
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), $values );
+
+    expect( app( ProductService::class )->inventoryItemFor( $late )->quantity_on_hand )->toBe( 2 )
+        ->and( queuedToasts() )->toContain( 'This action has expired.' );
+} );
+
+it( 'refuses a stock token whose quantities were edited', function (): void {
+    $product = formProduct();
+    $values  = productFormPage( $product )['form'];
+
+    [ $payload, $token ] = explode( '.', (string) $values['stockToken'], 2 );
+    $forged              = rtrim( strtr( base64_encode( (string) json_encode( [ 'q' => 1010, 'v' => (object) [] ] ) ), '+/', '-_' ), '=' );
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), [
+        ...$values,
+        'quantity'       => 10,
+        'quantityLoaded' => 1010,
+        'stockReason'    => 'Recount',
+        'stockToken'     => $forged . '.' . $token,
+    ] );
+
+    expect( app( ProductService::class )->inventoryItemFor( $product )->quantity_on_hand )->toBe( 10 )
+        ->and( queuedToasts() )->toContain( 'This action has expired.' );
+} );
+
+it( 'requires a saved variant to send the stock the page opened with', function (): void {
+    $product = app( ProductService::class )->create( [ 'type' => 'variable', 'name' => 'Tee' ] );
+    app( ProductService::class )->createVariant( $product, [ 'sku' => 'TEE-1', 'inventory' => [ 'quantity_on_hand' => 4 ] ] );
+
+    $state = VariablePanel::initialState( $product );
+    unset( $state['variants'][0]['stock_loaded'] );
+
+    saveProductForm( $product, [ 'panelState' => $state ] )->assertSessionHasErrors( 'panelState.variants.0.stock_loaded' );
+} );
+
+it( 'answers malformed variable panel state with validation errors, not a server error', function ( Closure $break, string $field ): void {
+    $attributes = panelTeeAttributes( [ 'S', 'M' ], [ 'Red' ] );
+    $state      = [ 'attributes' => $attributes, 'variants' => panelTeeVariants( $attributes ), 'stock_reason' => '' ];
+
+    saveProductForm( null, [ 'name' => 'Tee', 'type' => 'variable', 'panelState' => $break( $state ) ] )
+        ->assertSessionHasErrors( $field );
+
+    expect( Product::query()->count() )->toBe( 0 );
+} )->with( [
+    'attribute without uid'  => [ static function ( array $state ): array {
+        unset( $state['attributes'][0]['uid'] );
+
+        return $state;
+    }, 'panelState.attributes.0.uid' ],
+    'duplicate attribute uid' => [ static function ( array $state ): array {
+        $state['attributes'][1]['uid'] = $state['attributes'][0]['uid'];
+
+        return $state;
+    }, 'panelState.attributes.1.uid' ],
+    'value without uid'      => [ static function ( array $state ): array {
+        unset( $state['attributes'][0]['values'][0]['uid'] );
+
+        return $state;
+    }, 'panelState.attributes.0.values.0.uid' ],
+    'duplicate value uid'    => [ static function ( array $state ): array {
+        $state['attributes'][0]['values'][1]['uid'] = $state['attributes'][0]['values'][0]['uid'];
+
+        return $state;
+    }, 'panelState.attributes.0.values.1.uid' ],
+    'attribute not a row'    => [ static function ( array $state ): array {
+        $state['attributes'][] = 'Size';
+
+        return $state;
+    }, 'panelState.attributes.2' ],
+    'variant not a row'      => [ static function ( array $state ): array {
+        $state['variants'][] = 5;
+
+        return $state;
+    }, 'panelState.variants.2' ],
+    'option not a string'    => [ static function ( array $state ): array {
+        $state['variants'][0]['options'] = [ 'x' => [ 'nested' ] ];
+
+        return $state;
+    }, 'panelState.variants.0.options.x' ],
+] );
+
 it( 'validates variant rows and maps engine refusals to the variant', function (): void {
     Product::factory()->create( [ 'sku' => 'TAKEN' ] );
 

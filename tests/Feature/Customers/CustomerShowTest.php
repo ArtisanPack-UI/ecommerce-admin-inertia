@@ -241,6 +241,21 @@ it( 'keeps the consent date when consent does not change', function (): void {
     expect( $customer->fresh()->accepts_marketing_at->toDateString() )->toBe( '2025-01-01' );
 } );
 
+it( 'changes only the details a partial edit sends', function (): void {
+    $customer = Customer::factory()->create( [ 'first_name' => 'Ada', 'last_name' => 'Lovelace', 'accepts_marketing' => true, 'accepts_marketing_at' => now() ] );
+
+    $this->patch( route( 'artisanpack.ecommerce.admin.customers.update', [ 'customer' => $customer->id ] ), [ 'phone' => '555 0100' ] )
+        ->assertSessionHasNoErrors();
+
+    $customer->refresh();
+
+    expect( $customer->phone )->toBe( '555 0100' )
+        ->and( $customer->first_name )->toBe( 'Ada' )
+        ->and( $customer->last_name )->toBe( 'Lovelace' )
+        ->and( (bool) $customer->accepts_marketing )->toBeTrue()
+        ->and( $customer->accepts_marketing_at )->not->toBeNull();
+} );
+
 it( 'validates the details', function (): void {
     $customer = Customer::factory()->create();
 

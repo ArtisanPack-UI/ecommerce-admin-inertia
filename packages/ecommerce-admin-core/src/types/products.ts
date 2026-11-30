@@ -143,6 +143,17 @@ export interface ProductFormValues {
   quantityLoaded: number;
   /** Required when a saved product's quantity changes. */
   stockReason: string;
+  /**
+   * The one-time token a save that changes stock (the product's or a
+   * variant's) spends; null for a new product. Opaque: it carries the
+   * signed `quantityLoaded` and each saved variant's `stock_loaded`, which
+   * the save checks row by row (removing variants is fine). Send it back
+   * unchanged. After a
+   * save, reset the form from the reloaded page's `form` (fresh
+   * `quantityLoaded`, `stock_loaded` and token): a second stock save with
+   * the old values is refused ("That action was already submitted").
+   */
+  stockToken: string | null;
   allowBackorder: boolean;
   lowStockThreshold: number | null;
   weight: number | string | null;
@@ -274,7 +285,7 @@ export type ProductFormPageProps = AdminPageProps<{
  * @since 1.0.0
  */
 export interface VariableAttributeValue {
-  /** A client id that variants point at until saved. */
+  /** A client id that variants point at until saved; required, unique across all values. */
   uid: string;
   id: number | null;
   value: string | null;
@@ -289,6 +300,7 @@ export interface VariableAttributeValue {
  * @since 1.0.0
  */
 export interface VariableAttribute {
+  /** A client id that variants point at until saved; required and unique. */
   uid: string;
   id: number | null;
   key: string;
@@ -313,7 +325,11 @@ export interface VariableVariant {
   /** Minor units per enabled currency, or null. */
   prices: Record<string, number | string | null>;
   stock: number | string | null;
-  /** The stock the page opened with (null for a new variant). */
+  /**
+   * The stock the page opened with (null for a new variant; required for a
+   * saved one). Send it back unchanged; the form's `stockToken` is signed
+   * over it.
+   */
   stock_loaded: number | null;
   image_media_id: number | null;
   image_url: string;
@@ -502,6 +518,8 @@ export type ProductImportPageProps = AdminPageProps<{
   reportPreview: ProductImportReportRow[];
   /** Post with "Import" as `token`; one use. */
   applyToken: string | null;
+  /** Post with "Resume" as `token`; one use. */
+  resumeToken: string | null;
   progress: number;
   /** For the live region: changes at quarter marks only. */
   announcement: string;
@@ -525,6 +543,7 @@ export type ProductImportPageProps = AdminPageProps<{
     mapping: string | null;
     /** `POST` `token`. */
     apply: string | null;
+    /** `POST` `token`. */
     resume: string | null;
     /** `DELETE`. */
     discard: string | null;

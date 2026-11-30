@@ -34,6 +34,7 @@ const TAB_FIELDS: Record<string, ProductFormTab> = {
   quantity: 'inventory',
   quantityLoaded: 'inventory',
   stockReason: 'inventory',
+  stockToken: 'inventory',
   allowBackorder: 'inventory',
   lowStockThreshold: 'inventory',
   weight: 'shipping',

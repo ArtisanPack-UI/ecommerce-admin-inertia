@@ -96,6 +96,18 @@ it( 'is denied without product.viewAny', function (): void {
     $this->get( route( 'artisanpack.ecommerce.admin.tags.index' ) )->assertForbidden();
 } );
 
+it( 'refuses to create or rename tags without product.viewAny', function (): void {
+    $tag = ProductTag::factory()->create( [ 'name' => 'Sale', 'slug' => 'sale' ] );
+
+    Gate::define( 'ecommerce.product.viewAny', static fn (): bool => false );
+
+    $this->post( route( 'artisanpack.ecommerce.admin.tags.store' ), [ 'name' => 'Gift ideas' ] )->assertForbidden();
+    $this->patch( route( 'artisanpack.ecommerce.admin.tags.update', [ 'tag' => $tag->id ] ), [ 'name' => 'On sale', 'slug' => 'on-sale' ] )->assertForbidden();
+
+    expect( $tag->refresh()->name )->toBe( 'Sale' )
+        ->and( ProductTag::query()->count() )->toBe( 1 );
+} );
+
 it( 'searches and sorts by product count', function (): void {
     $sale = ProductTag::factory()->create( [ 'name' => 'Sale' ] );
     ProductTag::factory()->create( [ 'name' => 'Autumn' ] );

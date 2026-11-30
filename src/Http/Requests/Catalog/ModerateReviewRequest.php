@@ -52,7 +52,7 @@ class ModerateReviewRequest extends CatalogRequest
     {
         $review = $this->review();
 
-        return $this->allows( 'review.moderate' ) && ( null === $review || Gate::forUser( $this->user() )->allows( 'moderate', $review ) );
+        return $this->viewsScreen( 'reviews' ) && $this->allows( 'review.moderate' ) && ( null === $review || Gate::forUser( $this->user() )->allows( 'moderate', $review ) );
     }
 
     /**

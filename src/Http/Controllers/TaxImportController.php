@@ -33,7 +33,8 @@ use Symfony\Component\HttpFoundation\Response;
  * bound to the file's hash; nothing changes. `store` posts the same file with
  * that token, plans it again and writes the valid rows, once. The format and
  * the matching rule are {@see TaxRateCsv}'s; a row that would update an
- * existing rate needs `update` on that rate.
+ * existing rate needs `update` on that rate. Both routes count toward the
+ * admin's mutation rate limit, since each reads the whole file.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -75,13 +76,20 @@ class TaxImportController extends Controller
      */
     public function store( ImportTaxRatesRequest $request ): RedirectResponse
     {
-        $file   = $request->csv();
-        $plan   = TaxRateImport::plan( $file, $request->user() );
+        $file = $request->csv();
+        $plan = [];
+
+        // The plan is built only once the token checks out, so a forged or
+        // spent token costs no parsing or queries.
         $result = ActionGuard::run(
             (string) $request->input( 'token' ),
             TaxPresenter::TOKEN_CONTEXT,
             'import',
-            static fn (): array => TaxRateImport::apply( $plan ),
+            static function () use ( $file, $request, &$plan ): array {
+                $plan = TaxRateImport::plan( $file, $request->user() );
+
+                return TaxRateImport::apply( $plan );
+            },
             TaxRateImport::subject( $file ),
         );
 

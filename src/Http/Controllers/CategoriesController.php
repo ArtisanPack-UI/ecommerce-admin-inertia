@@ -113,6 +113,7 @@ class CategoriesController extends Controller
      */
     public function edit( string $category ): JsonResponse
     {
+        $this->authorizeEcommerce( 'viewAny', Product::class );
         $this->authorizeEcommerceAbility( 'product.update' );
 
         $model = ProductCategory::query()->find( (int) $category );
@@ -165,6 +166,7 @@ class CategoriesController extends Controller
      */
     public function move( Request $request, string $category ): RedirectResponse
     {
+        $this->authorizeEcommerce( 'viewAny', Product::class );
         $this->authorizeEcommerceAbility( 'product.update' );
 
         $model  = ProductCategory::query()->find( (int) $category );
@@ -207,6 +209,7 @@ class CategoriesController extends Controller
      */
     public function deletion( string $category ): JsonResponse
     {
+        $this->authorizeEcommerce( 'viewAny', Product::class );
         $this->authorizeEcommerceAbility( 'product.delete' );
 
         $model = ProductCategory::query()->find( (int) $category );

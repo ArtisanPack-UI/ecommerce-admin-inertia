@@ -225,6 +225,11 @@ export interface CustomerSavedAddress {
   /** The edit form's starting values. */
   values: CustomerAddressValues;
   /**
+   * The one-time token deleting this address sends, or null without
+   * `customer.update`.
+   */
+  deleteToken: string | null;
+  /**
    * `PATCH update` with the form, `POST default` with `kind`
    * (`shipping` or `billing`), `DELETE destroy` with `token`. Null without
    * `customer.update`.
@@ -244,8 +249,6 @@ export interface CustomerAddressesTabProps {
   form: AddressFormProps | null;
   /** A new address's starting values. */
   empty: CustomerAddressValues;
-  /** The one-time token an address delete sends. */
-  deleteToken: string | null;
   urls: {
     /** `POST` a new address here. */
     store: string | null;

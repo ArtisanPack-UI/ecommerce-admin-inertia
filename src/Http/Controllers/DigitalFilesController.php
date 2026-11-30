@@ -130,6 +130,8 @@ class DigitalFilesController extends Controller
      */
     public function edit( string $file ): JsonResponse
     {
+        $this->authorizeEcommerce( 'viewAny', DigitalFile::class );
+
         $model = DigitalFile::query()->with( 'variant' )->find( (int) $file );
 
         if ( null === $model ) {

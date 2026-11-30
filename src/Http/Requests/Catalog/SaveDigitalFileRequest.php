@@ -60,6 +60,10 @@ class SaveDigitalFileRequest extends CatalogRequest
     public function authorize(): bool
     {
         $file = $this->digitalFile();
+        if ( ! $this->viewsScreen( 'digital-files' ) ) {
+            return false;
+        }
+
         $gate = Gate::forUser( $this->user() );
 
         if ( null === $this->route( 'file' ) ) {

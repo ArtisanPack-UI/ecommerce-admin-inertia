@@ -168,8 +168,7 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::post( 'inventory/{item}/adjust', [ InventoryController::class, 'adjust' ] )->whereNumber( 'item' )->name( 'inventory.adjust' );
         Route::patch( 'inventory/{item}/threshold', [ InventoryController::class, 'threshold' ] )->whereNumber( 'item' )->name( 'inventory.threshold' );
         Route::patch( 'inventory/{item}/backorder', [ InventoryController::class, 'backorder' ] )->whereNumber( 'item' )->name( 'inventory.backorder' );
-        Route::post( 'inventory/bulk-adjust/check', [ InventoryController::class, 'checkBulkAdjust' ] )
-            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'inventory.bulk-adjust.check' );
+        Route::post( 'inventory/bulk-adjust/check', [ InventoryController::class, 'checkBulkAdjust' ] )->name( 'inventory.bulk-adjust.check' );
         Route::post( 'inventory/bulk-adjust', [ InventoryController::class, 'applyBulkAdjust' ] )->name( 'inventory.bulk-adjust.apply' );
 
         Route::get( 'digital-files', [ DigitalFilesController::class, 'index' ] )->name( 'digital-files.index' );
@@ -253,8 +252,7 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::put( 'tax/classes/{class}', [ TaxClassesController::class, 'update' ] )->whereNumber( 'class' )->name( 'tax.classes.update' );
         Route::get( 'tax/classes/{class}/delete', [ TaxClassesController::class, 'deletion' ] )->whereNumber( 'class' )->name( 'tax.classes.deletion' );
         Route::delete( 'tax/classes/{class}', [ TaxClassesController::class, 'destroy' ] )->whereNumber( 'class' )->name( 'tax.classes.destroy' );
-        Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )
-            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'tax.import.check' );
+        Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )->name( 'tax.import.check' );
         Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
         Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
     } );

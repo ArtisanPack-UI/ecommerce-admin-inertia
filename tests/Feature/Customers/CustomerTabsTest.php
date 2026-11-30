@@ -105,7 +105,8 @@ describe( 'addresses tab', function (): void {
             ->and( $tab['addresses'][0]['values']['address1'] )->toBe( '1 Home St' )
             ->and( $tab['canUpdate'] )->toBeTrue()
             ->and( $tab['form']['fields'] )->not->toBeEmpty()
-            ->and( $tab['deleteToken'] )->toBeString()
+            ->and( $tab['addresses'][0]['deleteToken'] )->toBeString()
+            ->and( $tab )->not->toHaveKey( 'deleteToken' )
             ->and( $tab['urls']['store'] )->toBe( customerRoute( 'addresses.store', [ 'customer' => $customer->id ] ) );
     } );
 
@@ -213,20 +214,27 @@ describe( 'addresses tab', function (): void {
 
     it( 'deletes an address once per token', function (): void {
         $customer = Customer::factory()->create();
-        $address  = CustomerAddress::factory()->create( [ 'customer_id' => $customer->id ] );
-        $other    = CustomerAddress::factory()->create( [ 'customer_id' => $customer->id ] );
-        $token    = customerTab( $customer, 'addresses' )['deleteToken'];
+        $address  = CustomerAddress::factory()->create( [ 'customer_id' => $customer->id, 'address1' => '1 First St' ] );
+        $tab      = customerTab( $customer, 'addresses' );
+        $token    = collect( $tab['addresses'] )->firstWhere( 'id', $address->id )['deleteToken'];
 
         $this->delete( customerRoute( 'addresses.destroy', [ 'customer' => $customer->id, 'address' => $address->id ] ), [ 'token' => $token ] )
             ->assertSessionHasNoErrors();
 
         expect( CustomerAddress::query()->whereKey( $address->id )->exists() )->toBeFalse()
             ->and( queuedToasts() )->toContain( 'Address deleted.' );
+    } );
+
+    it( 'refuses one address\'s delete token for another address', function (): void {
+        $customer = Customer::factory()->create();
+        $address  = CustomerAddress::factory()->create( [ 'customer_id' => $customer->id ] );
+        $other    = CustomerAddress::factory()->create( [ 'customer_id' => $customer->id ] );
+        $token    = collect( customerTab( $customer, 'addresses' )['addresses'] )->firstWhere( 'id', $address->id )['deleteToken'];
 
         $this->delete( customerRoute( 'addresses.destroy', [ 'customer' => $customer->id, 'address' => $other->id ] ), [ 'token' => $token ] );
 
         expect( CustomerAddress::query()->whereKey( $other->id )->exists() )->toBeTrue()
-            ->and( queuedToasts() )->toContain( 'That action was already submitted.' );
+            ->and( CustomerAddress::query()->whereKey( $address->id )->exists() )->toBeTrue();
     } );
 
     it( 'refuses changes without customer.update', function (): void {
@@ -237,8 +245,9 @@ describe( 'addresses tab', function (): void {
         $keys     = [ 'customer' => $customer->id, 'address' => $address->id ];
         $tab      = customerTab( $customer, 'addresses' );
 
-        expect( $tab )->toMatchArray( [ 'canUpdate' => false, 'form' => null, 'deleteToken' => null, 'urls' => [ 'store' => null ] ] )
-            ->and( $tab['addresses'][0]['urls'] )->toBeNull();
+        expect( $tab )->toMatchArray( [ 'canUpdate' => false, 'form' => null, 'urls' => [ 'store' => null ] ] )
+            ->and( $tab['addresses'][0]['urls'] )->toBeNull()
+            ->and( $tab['addresses'][0]['deleteToken'] )->toBeNull();
 
         $this->post( customerRoute( 'addresses.store', [ 'customer' => $customer->id ] ), [ 'address1' => 'x', 'city' => 'y', 'country_code' => 'GB' ] )->assertForbidden();
         $this->patch( customerRoute( 'addresses.update', $keys ), [ 'address1' => 'x', 'city' => 'y', 'country_code' => 'GB' ] )->assertForbidden();
@@ -252,7 +261,6 @@ describe( 'addresses tab', function (): void {
         $tab = customerTab( Customer::factory()->create(), 'addresses' );
 
         expect( $tab['addresses'] )->toBe( [] )
-            ->and( $tab['deleteToken'] )->toBeNull()
             ->and( $tab['empty'] )->toMatchArray( [ 'label' => '', 'is_default_shipping' => false, 'address1' => '' ] );
     } );
 } );
@@ -302,4 +310,12 @@ describe( 'notification preferences tab', function (): void {
 it( 'answers 404 for a write on a missing customer', function (): void {
     $this->patch( customerRoute( 'update', [ 'customer' => 999 ] ), [] )->assertNotFound();
     $this->put( customerRoute( 'preferences.update', [ 'customer' => 999 ] ), [] )->assertNotFound();
+} );
+
+it( 'answers 403, not 404, for a write on a missing customer when the user cannot list customers', function (): void {
+    Gate::define( 'ecommerce.customer.viewAny', static fn (): bool => false );
+
+    $this->patch( customerRoute( 'update', [ 'customer' => 999 ] ), [] )->assertForbidden();
+    $this->delete( customerRoute( 'destroy', [ 'customer' => 999 ] ), [] )->assertForbidden();
+    $this->put( customerRoute( 'preferences.update', [ 'customer' => 999 ] ), [] )->assertForbidden();
 } );

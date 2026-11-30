@@ -63,7 +63,7 @@ class DeleteCategoryRequest extends CatalogRequest
      */
     public function authorize(): bool
     {
-        return $this->allows( 'product.delete' );
+        return $this->viewsScreen( 'categories' ) && $this->allows( 'product.delete' );
     }
 
     /**

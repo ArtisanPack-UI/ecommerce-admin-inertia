@@ -111,6 +111,11 @@ it( 'masks keys and refuses key search for users who may only revoke', function 
         ->and( $page['table']['rows'][0]['cells']['actions']['labels']['revoke'] )->toBe( 'Revoke ••••••••XYZ2' )
         ->and( listedLicenseKeys( [ 'q' => 'ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2' ] ) )->toBe( [] )
         ->and( listedLicenseKeys( [ 'q' => 'A100' ] ) )->toBe( [ '••••••••XYZ2' ] );
+
+    $csv = $this->get( route( 'artisanpack.ecommerce.admin.license-keys.export' ) )->assertOk()->getContent();
+
+    expect( $csv )->toContain( '••••••••XYZ2' )
+        ->not->toContain( 'ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2' );
 } );
 
 it( 'is denied without licenseKey.view or licenseKey.revoke', function (): void {

@@ -32,8 +32,9 @@ use Illuminate\Support\Str;
  * Tabs: Details, Rules (the conditions and discounts rule builder) and, once
  * saved, Coupons (coupon promotions only), Usage and Activity. The open tab
  * is the `tab` query parameter. The coupons, usage and timeline props are
- * lazy, so the client reloads only the one it pages or searches
- * (`code`, `codes-page`, `usage-page`, `timeline_filter`, `timeline_limit`).
+ * closures, so a partial reload (`only`) builds just the one the client
+ * pages or searches (`code`, `codes-page`, `usage-page`, `timeline_filter`,
+ * `timeline_limit`); a full visit builds them all.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -118,7 +119,7 @@ final class PromotionPresenter
         $user = $this->user;
 
         if ( in_array( 'coupons', $tabs, true ) ) {
-            $props['coupons'] = fn (): array => CouponsPresenter::present( $promotion, $user, (string) request()->query( 'code', '' ), self::page( 'codes-page' ) );
+            $props['coupons'] = fn (): array => CouponsPresenter::present( $promotion, $user, self::queryString( 'code' ), self::page( 'codes-page' ) );
         }
 
         $props['usage']    = fn (): array => UsagePresenter::present( $promotion, $user, self::page( 'usage-page' ) );
@@ -415,6 +416,24 @@ final class PromotionPresenter
             is_string( $filter ) ? $filter : 'all',
             is_numeric( $limit ) ? (int) $limit : TimelinePresenter::PAGE_SIZE,
         );
+    }
+
+    /**
+     * A string query parameter, or `$default` when it is missing or not a
+     * string (`?code[]=x`).
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $name     The query parameter.
+     * @param  string  $default  The fallback.
+     *
+     * @return string
+     */
+    public static function queryString( string $name, string $default = '' ): string
+    {
+        $value = request()->query( $name );
+
+        return is_string( $value ) ? $value : $default;
     }
 
     /**

@@ -145,6 +145,21 @@ it( 'is denied without inventory.viewAny, product abilities included', function 
     $this->get( route( 'artisanpack.ecommerce.admin.inventory.index' ) )->assertForbidden();
 } );
 
+it( 'refuses the stock writes and the adjust dialog without inventory.viewAny', function (): void {
+    $item = stockRow( Product::factory()->create( [ 'sku' => 'MUG-1' ] ), 10 );
+
+    Gate::define( 'ecommerce.inventory.viewAny', static fn (): bool => false );
+
+    $this->getJson( route( 'artisanpack.ecommerce.admin.inventory.adjustment', [ 'item' => $item->id ] ) )->assertForbidden();
+    $this->post( route( 'artisanpack.ecommerce.admin.inventory.adjust', [ 'item' => $item->id ] ), [ 'mode' => 'delta', 'quantity' => 1, 'reason' => 'x', 'token' => 'x' ] )->assertForbidden();
+    $this->patch( route( 'artisanpack.ecommerce.admin.inventory.threshold', [ 'item' => $item->id ] ), [ 'threshold' => 3 ] )->assertForbidden();
+    $this->patch( route( 'artisanpack.ecommerce.admin.inventory.backorder', [ 'item' => $item->id ] ), [ 'allow_backorder' => true ] )->assertForbidden();
+    checkStockCsv( "sku,quantity\nMUG-1,5\n" )->assertForbidden();
+    applyStockCsv( "sku,quantity\nMUG-1,5\n", 'x' )->assertForbidden();
+
+    expect( $item->refresh() )->quantity_on_hand->toBe( 10 )->allow_backorder->toBeFalse();
+} );
+
 it( 'filters by low stock, out of stock, at or below threshold, and tracked only', function (): void {
     stockRow( Product::factory()->create( [ 'name' => 'Plenty' ] ), 50, 5 );
     stockRow( Product::factory()->create( [ 'name' => 'Running low' ] ), 3, 5 );
@@ -231,8 +246,10 @@ it( 'keeps stock of products whose type is missing read-only', function (): void
 
     $this->getJson( route( 'artisanpack.ecommerce.admin.inventory.adjustment', [ 'item' => $item->id ] ) )->assertNotFound();
     $this->post( route( 'artisanpack.ecommerce.admin.inventory.adjust', [ 'item' => $item->id ] ), [ 'mode' => 'delta', 'quantity' => 1, 'reason' => 'x', 'token' => 'x' ] )->assertNotFound();
+    $this->patch( route( 'artisanpack.ecommerce.admin.inventory.threshold', [ 'item' => $item->id ] ), [ 'threshold' => 3 ] );
+    $this->patch( route( 'artisanpack.ecommerce.admin.inventory.backorder', [ 'item' => $item->id ] ), [ 'allow_backorder' => true ] );
 
-    expect( $item->refresh()->quantity_on_hand )->toBe( 10 );
+    expect( $item->refresh() )->quantity_on_hand->toBe( 10 )->low_stock_threshold->toBeNull()->allow_backorder->toBeFalse();
 } );
 
 it( 'edits the threshold and sets backorders', function (): void {
@@ -384,7 +401,9 @@ it( 'passes the stock row to the inventory.adjust policy, single and in bulk', f
     $csv    = "sku,quantity\nMUG-1,25\nCUP-1,30\n";
     $report = checkStockCsv( $csv )->json();
 
-    expect( $report['rows'][1]['error'] )->toBe( 'You may not adjust this item\'s stock.' );
+    expect( $report['rows'][1]['error'] )->toBe( 'You may not adjust this item\'s stock.' )
+        ->and( $report['rows'][1]['onHand'] )->toBeNull()
+        ->and( $report['rows'][0]['onHand'] )->toBe( 10 );
 
     applyStockCsv( $csv, $report['token'] );
 
@@ -421,6 +440,19 @@ it( 'checks a bulk upload in a handful of queries, not several per row', functio
     checkStockCsv( "sku,quantity\n" . implode( "\n", $rows ) . "\n" )->assertOk();
 
     expect( count( DB::getQueryLog() ) )->toBeLessThan( 25 );
+} );
+
+it( 'counts the bulk-adjust check toward the admin mutation limit', function (): void {
+    stockRow( Product::factory()->create( [ 'sku' => 'MUG-1' ] ), 10 );
+    config()->set( 'artisanpack.ecommerce.rate_limits.admin.mutate.per_user', 2 );
+
+    try {
+        checkStockCsv( "sku,quantity\nMUG-1,5\n" )->assertOk();
+        checkStockCsv( "sku,quantity\nMUG-1,5\n" )->assertOk();
+        checkStockCsv( "sku,quantity\nMUG-1,5\n" )->assertStatus( 429 );
+    } finally {
+        Illuminate\Support\Facades\RateLimiter::clear( 'ecommerce.admin.mutate' );
+    }
 } );
 
 it( 'exports the filtered stock as CSV', function (): void {

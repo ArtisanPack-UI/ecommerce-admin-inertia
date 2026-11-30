@@ -17,6 +17,7 @@ use ArtisanPackUI\Ecommerce\Models\Customer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * A write on one customer (`{customer}` in the route).
@@ -50,7 +51,23 @@ abstract class CustomerRequest extends FormRequest
      */
     public function customer(): Customer
     {
-        return $this->loadedCustomer ??= Customer::query()->findOrFail( (int) $this->route( 'customer' ) );
+        if ( null !== $this->loadedCustomer ) {
+            return $this->loadedCustomer;
+        }
+
+        $customer = Customer::query()->find( (int) $this->route( 'customer' ) );
+
+        // A missing customer answers 404 only to users who may list
+        // customers, so others can't probe which ids exist.
+        if ( null === $customer ) {
+            if ( ! Gate::forUser( $this->user() )->allows( 'viewAny', Customer::class ) ) {
+                $this->failedAuthorization();
+            }
+
+            throw new NotFoundHttpException();
+        }
+
+        return $this->loadedCustomer = $customer;
     }
 
     /**

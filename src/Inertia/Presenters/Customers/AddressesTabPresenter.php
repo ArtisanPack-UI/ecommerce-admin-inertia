@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Gate;
  * With `customer.update` the tab can add (`POST urls.store`), edit
  * (`PATCH` an address's `urls.update`), make an address the default for
  * shipping or billing (`POST urls.default` with `kind`) and delete it
- * (`DELETE urls.destroy` with `deleteToken`, after asking). Each write sends
+ * (`DELETE urls.destroy` with that address's `deleteToken`, after asking). Each write sends
  * the user back to the page. The form posts `label`, `is_default_shipping`,
  * `is_default_billing` and the {@see AddressPresenter::FIELDS}.
  *
@@ -71,7 +71,6 @@ final class AddressesTabPresenter
             'addresses'   => $addresses->map( static fn ( CustomerAddress $address ): array => self::address( $customer, $address, $canUpdate ) )->values()->all(),
             'form'        => $canUpdate ? AddressPresenter::form() : null,
             'empty'       => self::emptyAddress(),
-            'deleteToken' => $canUpdate && $addresses->isNotEmpty() ? ActionGuard::issue( CustomerPresenter::TOKEN_CONTEXT, 'delete-address', $customer ) : null,
             'urls'        => [
                 'store' => $canUpdate && AdminRoutes::has( 'customers.addresses.store' ) ? AdminRoutes::url( 'customers.addresses.store', [ 'customer' => $customer->getKey() ] ) : null,
             ],
@@ -121,6 +120,7 @@ final class AddressesTabPresenter
                 'is_default_shipping' => (bool) $address->is_default_shipping,
                 'is_default_billing'  => (bool) $address->is_default_billing,
             ],
+            'deleteToken'       => $canUpdate ? ActionGuard::issue( CustomerPresenter::TOKEN_CONTEXT, 'delete-address', $address ) : null,
             'urls'              => $canUpdate ? [
                 'update'  => AdminRoutes::url( 'customers.addresses.update', $keys ),
                 'default' => AdminRoutes::url( 'customers.addresses.default', $keys ),

@@ -58,7 +58,7 @@ class GenerateCouponsRequest extends CouponRequest
     {
         return [
             'count'  => [ 'required', 'integer', 'min:1', 'max:' . CouponsPresenter::MAX_GENERATE ],
-            'prefix' => [ 'nullable', 'string', 'max:20', 'regex:/^[A-Z0-9_-]*$/D' ],
+            'prefix' => [ 'nullable', 'string', 'max:20', 'regex:/^([A-Z0-9][A-Z0-9_-]*)?$/D' ],
             'length' => [ 'required', 'integer', 'min:4', 'max:32' ],
         ];
     }
@@ -94,7 +94,7 @@ class GenerateCouponsRequest extends CouponRequest
      */
     public function messages(): array
     {
-        return [ 'prefix.regex' => __( 'Use only letters, numbers, hyphens, and underscores.' ) ];
+        return [ 'prefix.regex' => __( 'Use only letters, numbers, hyphens, and underscores, starting with a letter or number.' ) ];
     }
 
     /**

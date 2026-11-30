@@ -65,11 +65,18 @@ it( 'validates each row', function (): void {
     expect( routingRuleErrors( [ 'conditions' => [ [ 'type' => 'day-of-week', 'config' => [] ] ] ] ) )->toHaveKey( 'rules.conditions.0.config.days' );
 } );
 
-it( 'ignores unknown lists and anything that is not a list', function (): void {
-    expect( RuleBuilder::validate( [ 'actions' => [ [ 'type' => 'free-shipping' ] ] ], routingRuleLists() ) )->toBe( [ 'conditions' => [] ] )
-        ->and( RuleBuilder::validate( 'nope', routingRuleLists() ) )->toBe( [ 'conditions' => [] ] )
-        ->and( RuleBuilder::validate( [ 'conditions' => 'nope' ], routingRuleLists() ) )->toBe( [ 'conditions' => [] ] );
+it( 'ignores unknown lists', function (): void {
+    expect( RuleBuilder::validate( [ 'conditions' => [], 'actions' => [ [ 'type' => 'free-shipping' ] ] ], routingRuleLists() ) )->toBe( [ 'conditions' => [] ] );
 } );
+
+it( 'refuses a missing list or anything that is not a list', function ( mixed $rows, string $key ): void {
+    expect( routingRuleErrors( $rows ) )->toHaveKey( $key );
+} )->with( [
+    'not an array'    => [ 'nope', 'rules' ],
+    'list missing'    => [ [ 'actions' => [] ], 'rules.conditions' ],
+    'list not a list' => [ [ 'conditions' => 'nope' ], 'rules.conditions' ],
+    'keyed rows'      => [ [ 'conditions' => [ 'a' => [ 'type' => 'customer-first-order' ] ] ], 'rules.conditions' ],
+] );
 
 it( 'cuts the preview at the most rows a list accepts', function (): void {
     $rows = array_fill( 0, RuleBuilder::MAX_RULES + 5, [ 'type' => 'customer-first-order' ] );

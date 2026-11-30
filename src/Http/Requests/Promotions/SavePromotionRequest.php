@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Saves a promotion's details: `name`, `key`, `description`, `source_type`,
@@ -91,9 +92,8 @@ class SavePromotionRequest extends FormRequest
     /**
      * Whether the user may save the promotion.
      *
-     * A missing promotion is authorized by `viewAny` alone, so the
-     * controller can answer 404 to users who may list promotions and 403 to
-     * everyone else.
+     * A missing promotion answers 404 (before validation) to users who may
+     * list promotions, and 403 to everyone else.
      *
      * @since 1.0.0
      *
@@ -109,7 +109,17 @@ class SavePromotionRequest extends FormRequest
 
         $promotion = $this->promotion();
 
-        return null === $promotion ? $gate->allows( 'viewAny', Promotion::class ) : $gate->allows( 'update', $promotion );
+        if ( null === $promotion ) {
+            // 404 before validation for users who may list promotions;
+            // a 403 for everyone else, so ids can't be probed.
+            if ( $gate->allows( 'viewAny', Promotion::class ) ) {
+                throw new NotFoundHttpException();
+            }
+
+            return false;
+        }
+
+        return $gate->allows( 'update', $promotion );
     }
 
     /**
@@ -138,7 +148,7 @@ class SavePromotionRequest extends FormRequest
             'ends_at'                  => array_values( array_filter( [ 'nullable', $format, is_string( $startsAt ) && '' !== trim( $startsAt ) ? 'after:starts_at' : null ] ) ),
             'usage_limit_total'        => [ 'nullable', 'integer', 'min:1', 'max:4294967295' ],
             'usage_limit_per_customer' => [ 'nullable', 'integer', 'min:1', 'max:4294967295' ],
-            'rules'                    => [ 'nullable', 'array' ],
+            'rules'                    => [ 'present', 'array' ],
         ];
     }
 

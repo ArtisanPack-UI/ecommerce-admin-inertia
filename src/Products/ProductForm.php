@@ -27,11 +27,13 @@ use ArtisanPackUI\Ecommerce\Services\ProductService;
 use ArtisanPackUI\Ecommerce\Services\ProductTagService;
 use ArtisanPackUI\EcommerceAdminInertia\Products\Panels\ProductTypePanel;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\ProductTypePanelRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Support\ActionGuard;
 use ArtisanPackUI\EcommerceAdminInertia\Support\DigitalDisks;
 use ArtisanPackUI\EcommerceAdminInertia\Support\Html;
 use ArtisanPackUI\EcommerceAdminInertia\Support\RowKeys;
 use ArtisanPackUI\EcommerceAdminInertia\Support\StockLevels;
 use ArtisanPackUI\EcommerceAdminInertia\Support\StoreCurrencies;
+use ArtisanPackUI\EcommerceAdminInertia\Support\Toasts;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Carbon;
@@ -55,7 +57,12 @@ use Illuminate\Validation\ValidationException;
  * page opened with, and the save applies `quantity - quantityLoaded`, so a
  * sale made meanwhile isn't overwritten. Changing a saved product's stock
  * needs a reason and `inventory.adjust`; without that ability the stock
- * fields are ignored.
+ * fields are ignored. A save that changes stock (the product's or a
+ * variant's) also spends the one-time `stockToken` the page was given,
+ * which is signed over the quantities the page opened with: a replayed
+ * save can't apply the change twice, and a forged `quantityLoaded` or
+ * `stock_loaded` can't choose the change. After a save the client takes
+ * the fresh values (and token) from the reloaded page.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -64,6 +71,15 @@ use Illuminate\Validation\ValidationException;
  */
 final class ProductForm
 {
+    /**
+     * The context of the one-time token a stock change spends.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const STOCK_TOKEN_CONTEXT = 'products.form';
+
     /**
      * The form's tabs, in order.
      *
@@ -206,15 +222,15 @@ final class ProductForm
         $root = Str::before( $field, '.' );
 
         return match ( $root ) {
-            'prices'                                                                                                               => 'pricing',
-            'sku', 'barcode', 'trackInventory', 'quantity', 'quantityLoaded', 'stockReason', 'allowBackorder', 'lowStockThreshold' => 'inventory',
-            'weight', 'weightUnit', 'length', 'width', 'height', 'dimUnit'                                                         => 'shipping',
-            'isTaxable', 'taxClassKey'                                                                                             => 'tax',
-            'categoryIds', 'tagNames', 'isFeatured', 'catalogPosition'                                                             => 'organization',
-            'relations'                                                                                                            => 'linked',
-            'featuredMediaId', 'featuredImageUrl', 'gallery'                                                                       => 'media',
-            'panelState'                                                                                                           => 'panel',
-            default                                                                                                                => 'general',
+            'prices'                                                                                                                             => 'pricing',
+            'sku', 'barcode', 'trackInventory', 'quantity', 'quantityLoaded', 'stockReason', 'stockToken', 'allowBackorder', 'lowStockThreshold' => 'inventory',
+            'weight', 'weightUnit', 'length', 'width', 'height', 'dimUnit'                                                                       => 'shipping',
+            'isTaxable', 'taxClassKey'                                                                                                           => 'tax',
+            'categoryIds', 'tagNames', 'isFeatured', 'catalogPosition'                                                                           => 'organization',
+            'relations'                                                                                                                          => 'linked',
+            'featuredMediaId', 'featuredImageUrl', 'gallery'                                                                                     => 'media',
+            'panelState'                                                                                                                         => 'panel',
+            default                                                                                                                              => 'general',
         };
     }
 
@@ -337,6 +353,7 @@ final class ProductForm
                 'quantity'          => 0,
                 'quantityLoaded'    => 0,
                 'stockReason'       => '',
+                'stockToken'        => null,
                 'allowBackorder'    => false,
                 'lowStockThreshold' => null,
                 'weight'            => null,
@@ -373,7 +390,7 @@ final class ProductForm
             }
         }
 
-        return [
+        $values = [
             'name'              => (string) $product->name,
             'slug'              => (string) $product->slug,
             'type'              => (string) $product->type,
@@ -388,6 +405,7 @@ final class ProductForm
             'quantity'          => null === $stock ? 0 : (int) $stock->quantity_on_hand,
             'quantityLoaded'    => null === $stock ? 0 : (int) $stock->quantity_on_hand,
             'stockReason'       => '',
+            'stockToken'        => null,
             'allowBackorder'    => null !== $stock && (bool) $stock->allow_backorder,
             'lowStockThreshold' => $stock?->low_stock_threshold,
             'weight'            => $product->weight,
@@ -414,6 +432,43 @@ final class ProductForm
             'relations'         => $relations,
             'panelState'        => self::panelState( (string) $product->type, $product ),
         ];
+
+        $panelClass           = app( ProductTypePanelRegistry::class )->panelClass( (string) $product->type );
+        $values['stockToken'] = self::stockToken(
+            $product,
+            (int) $values['quantityLoaded'],
+            null === $panelClass ? [] : $panelClass::loadedStock( (array) $values['panelState'] ),
+        );
+
+        return $values;
+    }
+
+    /**
+     * The one-time token a save that changes the product's stock spends.
+     *
+     * It is `{payload}.{action token}`: the payload carries the quantities
+     * the page opened with (the product's and each saved variant's, by id),
+     * and the action token is signed over the product and a hash of the
+     * payload, so the quantities can't be edited. A save checks the
+     * quantities it sends against the signed ones row by row, so removing a
+     * variant (or anything else that changes the set of rows) doesn't spoil
+     * the token.
+     *
+     * @since 1.0.0
+     *
+     * @param  Product          $product         The product.
+     * @param  int              $quantityLoaded  The product's quantity the page opened with.
+     * @param  array<int, int>  $variantStock    Each saved variant's quantity the page opened with, by id.
+     *
+     * @return string
+     */
+    public static function stockToken( Product $product, int $quantityLoaded, array $variantStock ): string
+    {
+        ksort( $variantStock );
+
+        $payload = rtrim( strtr( base64_encode( (string) json_encode( [ 'q' => $quantityLoaded, 'v' => (object) $variantStock ] ) ), '+/', '-_' ), '=' );
+
+        return $payload . '.' . ActionGuard::issue( self::STOCK_TOKEN_CONTEXT, 'stock', self::stockSubject( $product, $payload ) );
     }
 
     /**
@@ -515,6 +570,7 @@ final class ProductForm
             'trackInventory'             => [ 'boolean' ],
             'quantity'                   => [ 'nullable', 'integer', 'min:-1000000', 'max:1000000' ],
             'quantityLoaded'             => [ 'nullable', 'integer', 'min:-1000000', 'max:1000000' ],
+            'stockToken'                 => [ 'nullable', 'string', 'max:100000' ],
             'stockReason'                => [ Rule::requiredIf( fn (): bool => $this->stockChanged() ), 'nullable', 'string', 'max:255' ],
             'allowBackorder'             => [ 'boolean' ],
             'lowStockThreshold'          => [ 'nullable', 'integer', 'min:0', 'max:1000000' ],
@@ -609,7 +665,10 @@ final class ProductForm
     }
 
     /**
-     * Saves the product and its panel in one transaction.
+     * Saves the product and its panel in one transaction. A save that
+     * changes stock first spends the page's `stockToken`; when the token is
+     * spent, expired or doesn't match the quantities sent, nothing is saved,
+     * a warning toast is queued and null is returned.
      *
      * @since 1.0.0
      *
@@ -617,41 +676,34 @@ final class ProductForm
      *
      * @throws ValidationException When the engine refuses a field.
      *
-     * @return Product
+     * @return Product|null
      */
-    public function save( array $validated ): Product
+    public function save( array $validated ): ?Product
     {
         $panelClass = $this->panelClass();
         $product    = $this->product;
+        $panelState = (array) ( $validated['panelState'] ?? [] );
 
-        try {
-            return DB::transaction( function () use ( $product, $panelClass, $validated ): Product {
-                $service = app( ProductService::class );
-                $data    = $this->productData( $validated, null === $product );
-                $saved   = null === $product ? $service->create( $data ) : $service->update( $product, $data );
+        if ( null !== $product && ( $this->stockChanged() || ( null !== $panelClass && $panelClass::changesStock( $panelState ) ) ) ) {
+            [ $payload, $token ] = array_pad( explode( '.', (string) ( $validated['stockToken'] ?? '' ), 2 ), 2, '' );
+            $signed              = self::decodeStock( $payload );
 
-                if ( null !== $panelClass ) {
-                    try {
-                        $panelClass::save( $saved, (array) ( $validated['panelState'] ?? [] ) );
-                    } catch ( ProductWriteException $exception ) {
-                        throw new ProductWriteException( array_map(
-                            static fn ( array $error ): array => [ 'field' => 'panelState.' . ( $error['field'] ?? 'form' ) ] + $error,
-                            $exception->errors,
-                        ) );
-                    }
-                }
+            if ( null === $signed || ! $this->matchesSignedStock( $signed, null === $panelClass ? [] : $panelClass::loadedStock( $panelState ) ) ) {
+                Toasts::warning( __( 'This action has expired.' ), __( 'Reload the page and try again.' ) );
 
-                return $saved;
-            } );
-        } catch ( ProductWriteException $exception ) {
-            $messages = [];
-
-            foreach ( $exception->errors as $error ) {
-                $messages[ self::formField( (string) ( $error['field'] ?? '' ), $this->priceRowIndex ) ][] = (string) $error['message'];
+                return null;
             }
 
-            throw ValidationException::withMessages( $messages );
+            return ActionGuard::run(
+                $token,
+                self::STOCK_TOKEN_CONTEXT,
+                'stock',
+                fn (): Product => $this->write( $validated ),
+                self::stockSubject( $product, $payload ),
+            );
         }
+
+        return $this->write( $validated );
     }
 
     /**
@@ -1070,5 +1122,127 @@ final class ProductForm
     protected static function intOrNull( mixed $value ): ?int
     {
         return null === $value || '' === $value ? null : (int) $value;
+    }
+
+    /**
+     * Writes the product and its panel in one transaction.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $validated  The validated fields.
+     *
+     * @throws ValidationException When the engine refuses a field.
+     *
+     * @return Product
+     */
+    private function write( array $validated ): Product
+    {
+        $panelClass = $this->panelClass();
+        $product    = $this->product;
+
+        try {
+            return DB::transaction( function () use ( $product, $panelClass, $validated ): Product {
+                $service = app( ProductService::class );
+                $data    = $this->productData( $validated, null === $product );
+                $saved   = null === $product ? $service->create( $data ) : $service->update( $product, $data );
+
+                if ( null !== $panelClass ) {
+                    try {
+                        $panelClass::save( $saved, (array) ( $validated['panelState'] ?? [] ) );
+                    } catch ( ProductWriteException $exception ) {
+                        throw new ProductWriteException( array_map(
+                            static fn ( array $error ): array => [ 'field' => 'panelState.' . ( $error['field'] ?? 'form' ) ] + $error,
+                            $exception->errors,
+                        ) );
+                    }
+                }
+
+                return $saved;
+            } );
+        } catch ( ProductWriteException $exception ) {
+            $messages = [];
+
+            foreach ( $exception->errors as $error ) {
+                $messages[ self::formField( (string) ( $error['field'] ?? '' ), $this->priceRowIndex ) ][] = (string) $error['message'];
+            }
+
+            throw ValidationException::withMessages( $messages );
+        }
+    }
+
+    /**
+     * The subject a stock token is signed over: the product and its
+     * payload's hash.
+     *
+     * @since 1.0.0
+     *
+     * @param  Product  $product  The product.
+     * @param  string   $payload  The token's payload.
+     *
+     * @return string
+     */
+    private static function stockSubject( Product $product, string $payload ): string
+    {
+        return 'product:' . $product->getKey() . ':' . hash( 'sha256', $payload );
+    }
+
+    /**
+     * A stock token's payload: the quantities the page opened with, or null
+     * when it can't be read.
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $payload  The payload.
+     *
+     * @return array{q: int, v: array<int, int>}|null
+     */
+    private static function decodeStock( string $payload ): ?array
+    {
+        $json = base64_decode( strtr( $payload, '-_', '+/' ), true );
+        $data = false === $json ? null : json_decode( $json, true );
+
+        if ( ! is_array( $data ) || ! is_int( $data['q'] ?? null ) || ! is_array( $data['v'] ?? null ) ) {
+            return null;
+        }
+
+        $variants = [];
+
+        foreach ( $data['v'] as $id => $stock ) {
+            if ( ! is_numeric( $id ) || ! is_int( $stock ) ) {
+                return null;
+            }
+
+            $variants[ (int) $id ] = $stock;
+        }
+
+        return [ 'q' => $data['q'], 'v' => $variants ];
+    }
+
+    /**
+     * Whether the starting quantities the save sends are the signed ones:
+     * the product's (when its stock changes), and each saved variant row's
+     * that is still sent. A saved variant the page didn't open with can't be
+     * checked, so it refuses the save.
+     *
+     * @since 1.0.0
+     *
+     * @param  array{q: int, v: array<int, int>}  $signed  The signed quantities.
+     * @param  array<int, int>                    $sent    Each sent saved variant's starting quantity, by id.
+     *
+     * @return bool
+     */
+    private function matchesSignedStock( array $signed, array $sent ): bool
+    {
+        if ( $this->stockChanged() && $this->quantityLoaded() !== $signed['q'] ) {
+            return false;
+        }
+
+        foreach ( $sent as $id => $stock ) {
+            if ( ! array_key_exists( $id, $signed['v'] ) || $signed['v'][ $id ] !== $stock ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

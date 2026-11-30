@@ -22,8 +22,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Search, filters, and sorts for the reviews queue (spec §7.2).
  *
  * Search matches the author's name and email, the title and body, and the
- * product name. Filters: `status`, `rating` (1–5), `product` (id), and
- * `verified` (`1` for verified purchases only, `0` for the rest).
+ * product name. Filters: `status` (`any` for every status), `rating`
+ * (1–5), `product` (id), and `verified` (`1` for verified purchases only,
+ * `0` for the rest).
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -96,7 +97,7 @@ class ReviewsQuery extends ResourceQuery
     protected function filters(): array
     {
         return [
-            'status'   => static fn ( Builder $query, mixed $value ) => $query->where( static::column( ProductReview::class, 'status' ), (string) $value ),
+            'status'   => static fn ( Builder $query, mixed $value ) => 'any' === (string) $value ? $query : $query->where( static::column( ProductReview::class, 'status' ), (string) $value ),
             'rating'   => static fn ( Builder $query, mixed $value ) => $query->where( static::column( ProductReview::class, 'rating' ), (int) $value ),
             'product'  => static fn ( Builder $query, mixed $value ) => $query->where( static::column( ProductReview::class, 'product_id' ), (int) $value ),
             'verified' => static fn ( Builder $query, mixed $value ) => $query->where( static::column( ProductReview::class, 'is_verified_purchase' ), '1' === (string) $value ),

@@ -176,6 +176,59 @@ it( 'applies the stock change as a delta from what the page opened with', functi
     expect( app( ProductService::class )->inventoryItemFor( $product )->quantity_on_hand )->toBe( 13 );
 } );
 
+it( 'applies a stock change once when the same save is sent twice', function (): void {
+    $product = formProduct();
+    $values  = productFormPage( $product )['form'];
+
+    $values['quantity']    = 15;
+    $values['stockReason'] = 'Restock';
+
+    $url = route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] );
+
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+
+    expect( app( ProductService::class )->inventoryItemFor( $product )->quantity_on_hand )->toBe( 15 )
+        ->and( queuedToasts() )->toContain( 'That action was already submitted.' );
+} );
+
+it( 'refuses a stock change measured from a forged starting quantity', function (): void {
+    $product = formProduct();
+    $values  = productFormPage( $product )['form'];
+
+    $values['quantity']       = 10;
+    $values['quantityLoaded'] = 1010;
+    $values['stockReason']    = 'Recount';
+
+    $this->put( route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] ), $values );
+
+    expect( app( ProductService::class )->inventoryItemFor( $product )->quantity_on_hand )->toBe( 10 )
+        ->and( queuedToasts() )->toContain( 'This action has expired.' )
+        ->and( queuedToasts() )->not->toContain( 'Product saved.' );
+} );
+
+it( 'saves other fields repeatedly without a stock token when stock is unchanged', function (): void {
+    $product = formProduct();
+    $values  = [ ...productFormPage( $product )['form'], 'stockToken' => null, 'name' => 'Green Mug' ];
+    $url     = route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] );
+
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+    $this->put( $url, $values )->assertSessionHasNoErrors();
+
+    expect( $product->refresh()->name )->toBe( 'Green Mug' );
+} );
+
+it( 'lets a stock save be retried after the engine refuses it', function (): void {
+    $product = formProduct();
+    $values  = productFormPage( $product )['form'];
+    $url     = route( 'artisanpack.ecommerce.admin.products.update', [ 'product' => $product->id ] );
+
+    $this->put( $url, [ ...$values, 'quantity' => 12, 'stockReason' => 'Restock', 'taxClassKey' => 'luxury' ] )->assertSessionHasErrors( 'taxClassKey' );
+    $this->put( $url, [ ...$values, 'quantity' => 12, 'stockReason' => 'Restock' ] )->assertSessionHasNoErrors();
+
+    expect( app( ProductService::class )->inventoryItemFor( $product )->quantity_on_hand )->toBe( 12 );
+} );
+
 it( 'validates every tab, putting each error on its field', function ( array $set, string $field, string $tab ): void {
     saveProductForm( null, [ 'name' => 'Shirt', ...$set ] )->assertSessionHasErrors( $field );
 

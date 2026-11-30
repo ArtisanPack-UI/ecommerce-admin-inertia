@@ -7,6 +7,7 @@ use ArtisanPackUI\Ecommerce\Models\Product;
 use ArtisanPackUI\Ecommerce\Models\ProductCategory;
 use ArtisanPackUI\Ecommerce\Models\ProductPrice;
 use ArtisanPackUI\Ecommerce\Models\ProductVariant;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductImportsController;
 use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Products\ProductImportPresenter;
 use ArtisanPackUI\EcommerceAdminInertia\Jobs\RunProductImport;
 use ArtisanPackUI\EcommerceAdminInertia\Support\ProductImports;
@@ -367,10 +368,53 @@ it( 'resumes a stopped import from the next row', function (): void {
         ->and( $props['import']['canResume'] )->toBeTrue()
         ->and( $props['import']['message'] )->toBe( 'Stopped' );
 
-    $this->post( $props['urls']['resume'] )->assertRedirect();
+    $this->post( $props['urls']['resume'], [ 'token' => $props['resumeToken'] ] )->assertRedirect();
 
     expect( productImportPage( $id )['step'] )->toBe( 'completed' )
         ->and( Product::query()->pluck( 'sku' )->all() )->toBe( [ 'A-2' ] );
+} );
+
+it( 'resumes once per token, and not without one', function (): void {
+    Queue::fake();
+
+    $id = runProductImport( "name\nMug\nCup\n" );
+
+    $state              = ProductImports::find( $id );
+    $state['status']    = 'failed';
+    $state['processed'] = 1;
+    ProductImports::save( $state );
+
+    $url   = route( 'artisanpack.ecommerce.admin.products.import.resume', [ 'import' => $id ] );
+    $token = productImportPage( $id )['resumeToken'];
+
+    expect( $token )->toBeString();
+
+    $this->post( $url, [ 'token' => 'forged' ] );
+
+    expect( ProductImports::find( $id )['status'] )->toBe( 'failed' );
+
+    $this->post( $url, [ 'token' => $token ] );
+    $this->post( $url, [ 'token' => $token ] );
+
+    expect( ProductImports::find( $id )['status'] )->toBe( 'queued' );
+    Queue::assertPushed( RunProductImport::class, 2 );
+} );
+
+it( 'keeps a newer status when a dry run finishes after the import moved on', function (): void {
+    $id = uploadProductImport( "name,sku\nFirst,A-1\n" );
+
+    checkProductImport( $id );
+
+    $applied           = ProductImports::find( $id );
+    $applied['status'] = 'queued';
+    ProductImports::save( $applied );
+
+    // A dry run started before Apply was clicked finishes now.
+    $checked = ( new ReflectionMethod( ProductImportsController::class, 'saveChecked' ) )
+        ->invoke( null, [ ...$applied, 'status' => 'checked' ] );
+
+    expect( $checked['status'] )->toBe( 'queued' )
+        ->and( ProductImports::find( $id )['status'] )->toBe( 'queued' );
 } );
 
 it( 'stops when the importing user loses access', function (): void {
@@ -491,7 +535,7 @@ it( 'lets a running import whose worker died be resumed', function (): void {
 
     expect( productImportPage( $id )['step'] )->toBe( 'failed' );
 
-    $this->post( route( 'artisanpack.ecommerce.admin.products.import.resume', [ 'import' => $id ] ) );
+    $this->post( route( 'artisanpack.ecommerce.admin.products.import.resume', [ 'import' => $id ] ), [ 'token' => productImportPage( $id )['resumeToken'] ] );
 
     expect( ProductImports::find( $id )['status'] )->toBe( 'queued' );
     Queue::assertPushed( RunProductImport::class, 2 );

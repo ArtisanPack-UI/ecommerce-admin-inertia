@@ -408,3 +408,77 @@ it( 'authorizes zone and method actions against the zone record (L-S6)', functio
     $this->getJson( shippingRoute( 'zones.deletion', [ 'zone' => $locked->id ] ) )->assertForbidden();
     $this->getJson( shippingRoute( 'zones.deletion', [ 'zone' => $open->id ] ) )->assertOk();
 } );
+
+it( 'spends a zone deletion token only on the zone it was issued for', function (): void {
+    $first  = ShippingZone::factory()->create( [ 'name' => 'First' ] );
+    $second = ShippingZone::factory()->create( [ 'name' => 'Second' ] );
+    $token  = $this->getJson( shippingRoute( 'zones.deletion', [ 'zone' => $first->id ] ) )->assertOk()->json( 'token' );
+
+    $this->delete( shippingRoute( 'zones.destroy', [ 'zone' => $second->id ] ), [ 'token' => $token ] );
+
+    expect( ShippingZone::query()->whereKey( [ $first->id, $second->id ] )->count() )->toBe( 2 );
+} );
+
+it( 'refuses the zone and method deletes themselves under a per-record policy denial (L-S6)', function (): void {
+    $locked = ShippingZone::factory()->create( [ 'name' => 'Locked' ] );
+    $method = ShippingMethod::factory()->create( [ 'zone_id' => $locked->id, 'key' => 'flat-rate' ] );
+
+    Gate::define( 'ecommerce.shippingZone.update', static fn ( $user, $zone = null ): bool => ! ( $zone instanceof ShippingZone && $zone->is( $locked ) ) );
+    Gate::define( 'ecommerce.shippingZone.delete', static fn ( $user, $zone = null ): bool => ! ( $zone instanceof ShippingZone && $zone->is( $locked ) ) );
+
+    $this->delete( shippingRoute( 'zones.destroy', [ 'zone' => $locked->id ] ), [ 'token' => 'x' ] )->assertForbidden();
+    $this->delete( shippingRoute( 'methods.destroy', [ 'method' => $method->id ] ), [ 'token' => 'x' ] )->assertForbidden();
+
+    expect( ShippingZone::query()->whereKey( $locked->id )->exists() )->toBeTrue()
+        ->and( ShippingMethod::query()->whereKey( $method->id )->exists() )->toBeTrue();
+} );
+
+it( 'keeps a method in its zone when an update sends another zone_id', function (): void {
+    $home   = ShippingZone::factory()->create();
+    $away   = ShippingZone::factory()->create();
+    $method = ShippingMethod::factory()->create( [ 'zone_id' => $home->id, 'key' => 'flat-rate', 'label' => 'Flat' ] );
+
+    $this->put( shippingRoute( 'methods.update', [ 'method' => $method->id ] ), [ 'key' => 'flat-rate', 'label' => 'Moved?', 'zone_id' => $away->id, 'amount' => '5.00' ] );
+
+    expect( $method->refresh() )->label->toBe( 'Moved?' )->zone_id->toBe( $home->id );
+} );
+
+it( 'offers a method its own unregistered type in its edit choices', function (): void {
+    $zone = ShippingZone::factory()->create();
+    ShippingMethod::factory()->create( [ 'zone_id' => $zone->id, 'key' => 'flat-rate', 'label' => 'Known' ] );
+    ShippingMethod::factory()->create( [ 'zone_id' => $zone->id, 'key' => 'retired-courier', 'label' => 'Retired' ] );
+
+    $methods = collect( shippingPage()['zones'][0]['methods'] )->keyBy( 'label' );
+
+    expect( $methods['Known']['knownType'] )->toBeTrue()
+        ->and( $methods['Known']['typeOptions'] )->toBeNull()
+        ->and( $methods['Retired']['knownType'] )->toBeFalse()
+        ->and( array_column( $methods['Retired']['typeOptions'], 'value' ) )->toContain( 'retired-courier', 'flat-rate' );
+} );
+
+it( 'refuses settings JSON longer than the cap for a type without a config form', function (): void {
+    $zone = ShippingZone::factory()->create();
+    app( ShippingMethodTypeRegistry::class )->register( 'courier-long', new class implements ShippingMethodType {
+        public function key(): string
+        {
+            return 'courier-long';
+        }
+
+        public function label(): string
+        {
+            return 'Courier';
+        }
+
+        public function calculate( Cart $cart, Address $destination, array $config ): ?Money
+        {
+            return null;
+        }
+    } );
+
+    $json = json_encode( [ 'note' => str_repeat( 'a', 20_000 ) ] );
+
+    $this->post( shippingRoute( 'methods.store', [ 'zone' => $zone->id ] ), [ 'key' => 'courier-long', 'label' => 'Courier', 'config' => $json ] )
+        ->assertSessionHasErrors( 'config' );
+
+    expect( ShippingMethod::query()->count() )->toBe( 0 );
+} );

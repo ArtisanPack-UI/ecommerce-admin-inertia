@@ -411,3 +411,54 @@ it( 'warns an editor without taxRate.create when their rate was deleted', functi
 
     expect( queuedToasts() )->toContain( 'This tax rate was deleted while you were editing it.' );
 } );
+
+it( 'spends a class deletion token only on the class it was issued for', function (): void {
+    $zero  = TaxClass::query()->where( 'key', 'zero' )->sole();
+    $other = TaxClass::query()->create( [ 'key' => 'other', 'label' => 'Other' ] );
+    $token = $this->getJson( taxRoute( 'classes.deletion', [ 'class' => $zero->id ] ) )->assertOk()->json( 'token' );
+
+    $this->delete( taxRoute( 'classes.destroy', [ 'class' => $other->id ] ), [ 'token' => $token ] );
+
+    expect( TaxClass::query()->whereKey( [ $zero->id, $other->id ] )->count() )->toBe( 2 );
+} );
+
+it( 'refuses an import token checked by another user', function (): void {
+    $csv   = "tax_class_key,country_code,rate_percent,label\nstandard,FR,20,TVA";
+    $token = $this->post( taxRoute( 'import.check' ), [ 'rates_csv' => taxCsv( $csv ) ], [ 'Accept' => 'application/json' ] )->json( 'token' );
+
+    $this->actingAs( makeUser() )->post( taxRoute( 'import.store' ), [ 'rates_csv' => taxCsv( $csv ), 'token' => $token ] );
+
+    expect( TaxRate::query()->count() )->toBe( 0 );
+} );
+
+it( 'round-trips formula-like labels through a download and an import', function (): void {
+    TaxRate::factory()->create( [ 'country_code' => 'US', 'region_code' => 'NY', 'postal_pattern' => '100*', 'rate_ubps' => 88_750_000, 'label' => '=HYPERLINK("x")' ] );
+
+    $csv = $this->get( taxRoute( 'rates.download' ) )->assertOk()->getContent();
+
+    expect( $csv )->toContain( "'=HYPERLINK" );
+
+    TaxRate::query()->delete();
+
+    $token = $this->post( taxRoute( 'import.check' ), [ 'rates_csv' => taxCsv( $csv ) ], [ 'Accept' => 'application/json' ] )->json( 'token' );
+    $this->post( taxRoute( 'import.store' ), [ 'rates_csv' => taxCsv( $csv ), 'token' => $token ] )->assertSessionHasNoErrors();
+
+    expect( TaxRate::query()->sole() )->label->toBe( '=HYPERLINK("x")' )->postal_pattern->toBe( '100*' )->rate_ubps->toBe( 88_750_000 );
+} );
+
+it( 'counts the import check and apply toward the mutation limit', function (): void {
+    config()->set( 'artisanpack.ecommerce.rate_limits.admin.mutate.per_user', 2 );
+
+    $csv = "tax_class_key,country_code,rate_percent,label\nstandard,FR,20,TVA";
+
+    try {
+        $this->post( taxRoute( 'import.check' ), [ 'rates_csv' => taxCsv( $csv ) ], [ 'Accept' => 'application/json' ] )->assertOk();
+        $token = $this->post( taxRoute( 'import.check' ), [ 'rates_csv' => taxCsv( $csv ) ], [ 'Accept' => 'application/json' ] )->assertOk()->json( 'token' );
+
+        $this->post( taxRoute( 'import.store' ), [ 'rates_csv' => taxCsv( $csv ), 'token' => $token ], [ 'Accept' => 'application/json' ] )->assertStatus( 429 );
+
+        expect( TaxRate::query()->count() )->toBe( 0 );
+    } finally {
+        Illuminate\Support\Facades\RateLimiter::clear( 'ecommerce.admin.mutate' );
+    }
+} );

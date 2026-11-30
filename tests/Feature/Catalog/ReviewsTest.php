@@ -115,6 +115,49 @@ it( 'lists every status on request', function (): void {
     expect( reviewAuthors( [ 'filters' => [ 'status' => 'any' ] ] ) )->toEqualCanonicalizing( [ 'Ada', 'Grace' ] );
 } );
 
+it( 'keeps every status through the table state, bulk actions and export', function (): void {
+    ProductReview::factory()->create( [ 'author_name' => 'Ada' ] );
+    $spam = ProductReview::factory()->create( [ 'author_name' => 'Grace', 'status' => 'spam' ] );
+
+    $state = reviewsPage( [ 'filters' => [ 'status' => 'any' ] ] )['table']['state'];
+
+    expect( $state['filters'] )->toBe( [ 'status' => 'any' ] );
+
+    $csv = $this->get( route( 'artisanpack.ecommerce.admin.reviews.export', [ 'filters' => $state['filters'] ] ) )->assertOk()->getContent();
+
+    expect( $csv )->toContain( 'Ada' )->toContain( 'Grace' );
+
+    reviewsBulk( [ 'action' => 'approve', 'all_matching' => true, 'filters' => $state['filters'] ] )->assertSessionHasNoErrors();
+
+    expect( ProductReview::query()->where( 'status', 'approved' )->count() )->toBe( 2 )
+        ->and( $spam->refresh()->status )->toBe( 'approved' );
+} );
+
+it( 'refuses a review\'s moderation when its policy refuses that review', function (): void {
+    $open   = ProductReview::factory()->create();
+    $locked = ProductReview::factory()->create();
+
+    Gate::define( 'ecommerce.review.moderate', static fn ( $user, $review = null ): bool => null === $review || ! $review->is( $locked ) );
+
+    $this->post( route( 'artisanpack.ecommerce.admin.reviews.moderate', [ 'review' => $locked->id ] ), [ 'action' => 'approve' ] )->assertForbidden();
+    $this->post( route( 'artisanpack.ecommerce.admin.reviews.reject', [ 'review' => $locked->id ] ) )->assertForbidden();
+    $this->post( route( 'artisanpack.ecommerce.admin.reviews.moderate', [ 'review' => $open->id ] ), [ 'action' => 'approve' ] )->assertSessionHasNoErrors();
+
+    expect( $locked->refresh()->status )->toBe( 'pending' )
+        ->and( $open->refresh()->status )->toBe( 'approved' );
+} );
+
+it( 'refuses moderation and the drawer without review.viewAny', function (): void {
+    Gate::define( 'ecommerce.review.viewAny', static fn (): bool => false );
+    $review = ProductReview::factory()->create();
+
+    $this->post( route( 'artisanpack.ecommerce.admin.reviews.moderate', [ 'review' => $review->id ] ), [ 'action' => 'approve' ] )->assertForbidden();
+    $this->post( route( 'artisanpack.ecommerce.admin.reviews.reject', [ 'review' => $review->id ] ) )->assertForbidden();
+    $this->getJson( route( 'artisanpack.ecommerce.admin.reviews.show', [ 'review' => $review->id ] ) )->assertForbidden();
+
+    expect( $review->refresh()->status )->toBe( 'pending' );
+} );
+
 it( 'is denied without review.viewAny', function (): void {
     Gate::define( 'ecommerce.review.viewAny', static fn (): bool => false );
 

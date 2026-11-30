@@ -60,6 +60,6 @@ abstract class InventoryItemRequest extends CatalogRequest
      */
     public function authorize(): bool
     {
-        return $this->allows( 'inventory.adjust', $this->item() );
+        return $this->viewsScreen( 'inventory' ) && $this->allows( 'inventory.adjust', $this->item() );
     }
 }
