@@ -40,7 +40,7 @@ final class DigitalDisks
     /**
      * Media ids the user may view, faked by {@see self::fakeViewableMedia()}.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @var array<int, int>|null
      */
@@ -120,7 +120,7 @@ final class DigitalDisks
      * Pretends the user may view only these media ids, in tests. Pass null
      * to ask the media library's policy again.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @param  array<int, int>|null  $ids  Viewable media ids.
      *
@@ -137,7 +137,7 @@ final class DigitalDisks
      * exist, there is nothing to hide, so it is allowed; other rules refuse
      * a missing item.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @param  int  $id  Media id.
      *
@@ -166,7 +166,7 @@ final class DigitalDisks
      * someone else stays valid. Client-writable ids are otherwise an IDOR:
      * any private file could be attached, previewed, or delivered.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @param  array<int, int|null>  $saved  Media ids already saved on the record.
      *

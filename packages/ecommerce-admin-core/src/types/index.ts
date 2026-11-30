@@ -12,11 +12,9 @@ export type * from './layout';
 export type * from './shared';
 export type * from './table';
 export type * from './orders';
+export type * from './products';
+export type * from './catalog';
 export type * from './customers';
-// Shipping and tax (#10).
+export type * from './promotions';
 export type * from './shipping';
 export type * from './tax';
-export type * from './promotions';
-
-// Catalog lists (#7).
-export type * from './catalog';

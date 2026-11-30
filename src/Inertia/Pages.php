@@ -76,7 +76,32 @@ final class Pages
      */
     public const ORDER_STATUSES_INDEX = self::PREFIX . 'OrderStatuses/Index';
 
-    // Catalog lists: categories, tags, inventory, digital files, license keys and reviews.
+    /**
+     * The products list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PRODUCTS_INDEX = self::PREFIX . 'Products/Index';
+
+    /**
+     * The product create/edit form.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PRODUCTS_FORM = self::PREFIX . 'Products/Form';
+
+    /**
+     * The product CSV import.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PRODUCTS_IMPORT = self::PREFIX . 'Products/Import';
 
     /**
      * The category tree.

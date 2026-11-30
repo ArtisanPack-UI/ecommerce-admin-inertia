@@ -16,14 +16,13 @@ namespace ArtisanPackUI\EcommerceAdminInertia\Support;
 use ArtisanPackUI\Ecommerce\Models\DigitalFile;
 use ArtisanPackUI\Ecommerce\Models\Product;
 use ArtisanPackUI\Ecommerce\Models\ProductImage;
-use ArtisanPackUI\MediaLibrary\Livewire\Components\MediaModal;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Throwable;
 
 /**
  * Resolves product images whether or not `artisanpack-ui/media-library` is
- * installed (spec §4.2). With the library, images are media ids and the
- * pickers open its modal; without it, images are plain URLs.
+ * installed (spec §4.2). With the library, images are media ids picked in
+ * its modal; without it, images are plain URLs.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -32,15 +31,6 @@ use Throwable;
  */
 final class ProductMedia
 {
-    /**
-     * The media-library modal's Livewire name.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const MODAL = 'media::media-modal';
-
     /**
      * Override for tests: true/false forces the answer, null detects.
      *
@@ -51,16 +41,9 @@ final class ProductMedia
     private static ?bool $fake = null;
 
     /**
-     * Stand-in modal component for tests.
-     *
-     * @since 1.0.0
-     *
-     * @var string|null
-     */
-    private static ?string $fakeModal = null;
-
-    /**
-     * Whether the media library is installed.
+     * Whether the media library is installed: its media model and its
+     * `apGetMediaUrl()` helper. The React and Vue screens then pick images
+     * with the library's own modal.
      *
      * @since 1.0.0
      *
@@ -68,7 +51,7 @@ final class ProductMedia
      */
     public static function libraryInstalled(): bool
     {
-        return self::$fake ?? ( class_exists( MediaModal::class ) && function_exists( 'apGetMediaUrl' ) );
+        return self::$fake ?? ( class_exists( DigitalFile::MEDIA_MODEL ) && function_exists( 'apGetMediaUrl' ) );
     }
 
     /**
@@ -76,29 +59,13 @@ final class ProductMedia
      *
      * @since 1.0.0
      *
-     * @param  bool|null    $installed  Forced answer.
-     * @param  string|null  $modal      Livewire component standing in for the modal.
+     * @param  bool|null  $installed  Forced answer.
      *
      * @return void
      */
-    public static function fake( ?bool $installed, ?string $modal = null ): void
+    public static function fake( ?bool $installed ): void
     {
-        self::$fake      = $installed;
-        self::$fakeModal = $modal;
-    }
-
-    /**
-     * The media-library modal to mount. The class is used when it exists,
-     * which sidesteps Livewire 4 resolving `media::` names through a
-     * namespace rather than an alias.
-     *
-     * @since 1.0.0
-     *
-     * @return string
-     */
-    public static function modal(): string
-    {
-        return self::$fakeModal ?? ( class_exists( MediaModal::class ) ? MediaModal::class : self::MODAL );
+        self::$fake = $installed;
     }
 
     /**
@@ -178,7 +145,7 @@ final class ProductMedia
      * load in one query, and media-library items in one query where the
      * library's model can build its own URLs, instead of a lookup per row.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @param  iterable<int, Product>  $products  Products.
      * @param  string                  $size      Image size.
@@ -234,7 +201,7 @@ final class ProductMedia
      * model (and its `imageUrl()`), the items load in one query; otherwise
      * each goes through {@see self::mediaUrl()}.
      *
-     * @since 2.0.0
+     * @since 1.0.0
      *
      * @param  array<int, int>  $ids   Media ids.
      * @param  string           $size  Image size.

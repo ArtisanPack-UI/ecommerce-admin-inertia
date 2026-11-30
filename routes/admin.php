@@ -38,6 +38,8 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderShipmentsControlle
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderStatusController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderStatusesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PickerController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductImportsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionCouponsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReviewsController;
@@ -121,71 +123,29 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::get( 'order-statuses/{substatus}/delete', [ OrderStatusesController::class, 'deletion' ] )->whereNumber( 'substatus' )->name( 'order-statuses.deletion' );
         Route::delete( 'order-statuses/{substatus}', [ OrderStatusesController::class, 'destroy' ] )->whereNumber( 'substatus' )->name( 'order-statuses.destroy' );
 
-        // Customers: the list (with its bulk and export routes), a customer's
-        // page, its details edit and delete, and its tabs' writes.
-        Route::get( 'customers', [ CustomersController::class, 'index' ] )->name( 'customers.index' );
-        ResourceTableRoutes::register( 'customers', CustomersController::class );
-        Route::get( 'customers/{customer}', [ CustomersController::class, 'show' ] )->whereNumber( 'customer' )->name( 'customers.show' );
-        Route::prefix( 'customers/{customer}' )->whereNumber( 'customer' )->name( 'customers.' )->group( static function (): void {
-            Route::patch( '/', [ CustomersController::class, 'update' ] )->name( 'update' );
-            Route::delete( '/', [ CustomersController::class, 'destroy' ] )->name( 'destroy' );
-
-            Route::post( 'addresses', [ CustomerAddressesController::class, 'store' ] )->name( 'addresses.store' );
-            Route::patch( 'addresses/{address}', [ CustomerAddressesController::class, 'update' ] )->whereNumber( 'address' )->name( 'addresses.update' );
-            Route::post( 'addresses/{address}/default', [ CustomerAddressesController::class, 'makeDefault' ] )->whereNumber( 'address' )->name( 'addresses.default' );
-            Route::delete( 'addresses/{address}', [ CustomerAddressesController::class, 'destroy' ] )->whereNumber( 'address' )->name( 'addresses.destroy' );
-
-            Route::put( 'preferences', [ CustomerPreferencesController::class, 'update' ] )->name( 'preferences.update' );
+        // Products: the list (with its bulk, export and catalog export
+        // routes), the form, a product's variants for the grouped and bundled
+        // panels (JSON), and the CSV import with its polled progress (JSON).
+        Route::get( 'products', [ ProductsController::class, 'index' ] )->name( 'products.index' );
+        ResourceTableRoutes::register( 'products', ProductsController::class );
+        Route::get( 'products/export-catalog', [ ProductsController::class, 'exportCatalog' ] )->name( 'products.export-catalog' );
+        Route::get( 'products/create', [ ProductsController::class, 'create' ] )->name( 'products.create' );
+        Route::post( 'products', [ ProductsController::class, 'store' ] )->name( 'products.store' );
+        Route::get( 'products/import', [ ProductImportsController::class, 'show' ] )->name( 'products.import' );
+        Route::post( 'products/import', [ ProductImportsController::class, 'upload' ] )->name( 'products.import.upload' );
+        Route::get( 'products/import/sample', [ ProductImportsController::class, 'sample' ] )->name( 'products.import.sample' );
+        Route::prefix( 'products/import/{import}' )->whereUuid( 'import' )->name( 'products.import.' )->group( static function (): void {
+            Route::post( 'check', [ ProductImportsController::class, 'check' ] )->name( 'check' );
+            Route::post( 'mapping', [ ProductImportsController::class, 'editMapping' ] )->name( 'edit-mapping' );
+            Route::post( 'apply', [ ProductImportsController::class, 'apply' ] )->name( 'apply' );
+            Route::post( 'resume', [ ProductImportsController::class, 'resume' ] )->name( 'resume' );
+            Route::delete( '/', [ ProductImportsController::class, 'discard' ] )->name( 'discard' );
+            Route::get( 'errors', [ ProductImportsController::class, 'errors' ] )->name( 'errors' );
+            Route::get( 'progress', [ ProductImportsController::class, 'progress' ] )->name( 'progress' );
         } );
-
-        // Shipping (#10): zones in match order, and each zone's methods.
-        Route::get( 'shipping', [ ShippingController::class, 'index' ] )->name( 'shipping.index' );
-        Route::post( 'shipping/zones', [ ShippingController::class, 'store' ] )->name( 'shipping.zones.store' );
-        Route::put( 'shipping/zones/{zone}', [ ShippingController::class, 'update' ] )->whereNumber( 'zone' )->name( 'shipping.zones.update' );
-        Route::get( 'shipping/zones/{zone}/delete', [ ShippingController::class, 'deletion' ] )->whereNumber( 'zone' )->name( 'shipping.zones.deletion' );
-        Route::delete( 'shipping/zones/{zone}', [ ShippingController::class, 'destroy' ] )->whereNumber( 'zone' )->name( 'shipping.zones.destroy' );
-        Route::get( 'shipping/methods/config', [ ShippingMethodsController::class, 'config' ] )->name( 'shipping.methods.config' );
-        Route::post( 'shipping/zones/{zone}/methods', [ ShippingMethodsController::class, 'store' ] )->whereNumber( 'zone' )->name( 'shipping.methods.store' );
-        Route::put( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'update' ] )->whereNumber( 'method' )->name( 'shipping.methods.update' );
-        Route::post( 'shipping/methods/{method}/move', [ ShippingMethodsController::class, 'move' ] )->whereNumber( 'method' )->name( 'shipping.methods.move' );
-        Route::get( 'shipping/methods/{method}/delete', [ ShippingMethodsController::class, 'deletion' ] )->whereNumber( 'method' )->name( 'shipping.methods.deletion' );
-        Route::delete( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'destroy' ] )->whereNumber( 'method' )->name( 'shipping.methods.destroy' );
-
-        // Tax (#10): the classes, the rates table (with its bulk and export
-        // routes) and the rates CSV import, which checks a file before it
-        // applies it.
-        Route::get( 'tax', [ TaxController::class, 'index' ] )->name( 'tax.index' );
-        ResourceTableRoutes::register( 'tax', TaxController::class );
-        Route::post( 'tax/rates', [ TaxController::class, 'store' ] )->name( 'tax.rates.store' );
-        Route::get( 'tax/rates/download', [ TaxController::class, 'download' ] )->name( 'tax.rates.download' );
-        Route::put( 'tax/rates/{rate}', [ TaxController::class, 'update' ] )->whereNumber( 'rate' )->name( 'tax.rates.update' );
-        Route::post( 'tax/classes', [ TaxClassesController::class, 'store' ] )->name( 'tax.classes.store' );
-        Route::put( 'tax/classes/{class}', [ TaxClassesController::class, 'update' ] )->whereNumber( 'class' )->name( 'tax.classes.update' );
-        Route::get( 'tax/classes/{class}/delete', [ TaxClassesController::class, 'deletion' ] )->whereNumber( 'class' )->name( 'tax.classes.deletion' );
-        Route::delete( 'tax/classes/{class}', [ TaxClassesController::class, 'destroy' ] )->whereNumber( 'class' )->name( 'tax.classes.destroy' );
-        Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )
-            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'tax.import.check' );
-        Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
-        Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
-
-        // Promotions (#9): the list (with its bulk and export routes), the
-        // form, the rule summary preview (JSON) and a promotion's coupon codes.
-        Route::get( 'promotions', [ PromotionsController::class, 'index' ] )->name( 'promotions.index' );
-        ResourceTableRoutes::register( 'promotions', PromotionsController::class );
-        Route::get( 'promotions/create', [ PromotionsController::class, 'create' ] )->name( 'promotions.create' );
-        Route::post( 'promotions', [ PromotionsController::class, 'store' ] )->name( 'promotions.store' );
-        Route::post( 'promotions/rules/summary', [ PromotionsController::class, 'summary' ] )
-            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'promotions.rules.summary' );
-        Route::get( 'promotions/{promotion}/edit', [ PromotionsController::class, 'edit' ] )->whereNumber( 'promotion' )->name( 'promotions.edit' );
-        Route::put( 'promotions/{promotion}', [ PromotionsController::class, 'update' ] )->whereNumber( 'promotion' )->name( 'promotions.update' );
-
-        Route::prefix( 'promotions/{promotion}/coupons' )->whereNumber( 'promotion' )->name( 'promotions.coupons.' )->group( static function (): void {
-            Route::post( '/', [ PromotionCouponsController::class, 'store' ] )->name( 'store' );
-            Route::post( 'generate', [ PromotionCouponsController::class, 'generate' ] )->name( 'generate' );
-            Route::get( 'export', [ PromotionCouponsController::class, 'export' ] )->name( 'export' );
-            Route::patch( '{coupon}', [ PromotionCouponsController::class, 'update' ] )->whereNumber( 'coupon' )->name( 'update' );
-            Route::delete( '{coupon}', [ PromotionCouponsController::class, 'destroy' ] )->whereNumber( 'coupon' )->name( 'destroy' );
-        } );
+        Route::get( 'products/{product}/edit', [ ProductsController::class, 'edit' ] )->whereNumber( 'product' )->name( 'products.edit' );
+        Route::put( 'products/{product}', [ ProductsController::class, 'update' ] )->whereNumber( 'product' )->name( 'products.update' );
+        Route::get( 'products/{product}/variants', [ ProductsController::class, 'variants' ] )->whereNumber( 'product' )->name( 'products.variants' );
 
         // Catalog lists: categories, tags, inventory, digital files, license keys and reviews.
         Route::get( 'categories', [ CategoriesController::class, 'index' ] )->name( 'categories.index' );
@@ -231,4 +191,70 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::get( 'reviews/{review}', [ ReviewsController::class, 'show' ] )->whereNumber( 'review' )->name( 'reviews.show' );
         Route::post( 'reviews/{review}/moderate', [ ReviewsController::class, 'moderate' ] )->whereNumber( 'review' )->name( 'reviews.moderate' );
         Route::post( 'reviews/{review}/reject', [ ReviewsController::class, 'reject' ] )->whereNumber( 'review' )->name( 'reviews.reject' );
+
+        // Customers: the list (with its bulk and export routes), a customer's
+        // page, its details edit and delete, and its tabs' writes.
+        Route::get( 'customers', [ CustomersController::class, 'index' ] )->name( 'customers.index' );
+        ResourceTableRoutes::register( 'customers', CustomersController::class );
+        Route::get( 'customers/{customer}', [ CustomersController::class, 'show' ] )->whereNumber( 'customer' )->name( 'customers.show' );
+        Route::prefix( 'customers/{customer}' )->whereNumber( 'customer' )->name( 'customers.' )->group( static function (): void {
+            Route::patch( '/', [ CustomersController::class, 'update' ] )->name( 'update' );
+            Route::delete( '/', [ CustomersController::class, 'destroy' ] )->name( 'destroy' );
+
+            Route::post( 'addresses', [ CustomerAddressesController::class, 'store' ] )->name( 'addresses.store' );
+            Route::patch( 'addresses/{address}', [ CustomerAddressesController::class, 'update' ] )->whereNumber( 'address' )->name( 'addresses.update' );
+            Route::post( 'addresses/{address}/default', [ CustomerAddressesController::class, 'makeDefault' ] )->whereNumber( 'address' )->name( 'addresses.default' );
+            Route::delete( 'addresses/{address}', [ CustomerAddressesController::class, 'destroy' ] )->whereNumber( 'address' )->name( 'addresses.destroy' );
+
+            Route::put( 'preferences', [ CustomerPreferencesController::class, 'update' ] )->name( 'preferences.update' );
+        } );
+
+        // Promotions: the list (with its bulk and export routes), the
+        // form, the rule summary preview (JSON) and a promotion's coupon codes.
+        Route::get( 'promotions', [ PromotionsController::class, 'index' ] )->name( 'promotions.index' );
+        ResourceTableRoutes::register( 'promotions', PromotionsController::class );
+        Route::get( 'promotions/create', [ PromotionsController::class, 'create' ] )->name( 'promotions.create' );
+        Route::post( 'promotions', [ PromotionsController::class, 'store' ] )->name( 'promotions.store' );
+        Route::post( 'promotions/rules/summary', [ PromotionsController::class, 'summary' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'promotions.rules.summary' );
+        Route::get( 'promotions/{promotion}/edit', [ PromotionsController::class, 'edit' ] )->whereNumber( 'promotion' )->name( 'promotions.edit' );
+        Route::put( 'promotions/{promotion}', [ PromotionsController::class, 'update' ] )->whereNumber( 'promotion' )->name( 'promotions.update' );
+
+        Route::prefix( 'promotions/{promotion}/coupons' )->whereNumber( 'promotion' )->name( 'promotions.coupons.' )->group( static function (): void {
+            Route::post( '/', [ PromotionCouponsController::class, 'store' ] )->name( 'store' );
+            Route::post( 'generate', [ PromotionCouponsController::class, 'generate' ] )->name( 'generate' );
+            Route::get( 'export', [ PromotionCouponsController::class, 'export' ] )->name( 'export' );
+            Route::patch( '{coupon}', [ PromotionCouponsController::class, 'update' ] )->whereNumber( 'coupon' )->name( 'update' );
+            Route::delete( '{coupon}', [ PromotionCouponsController::class, 'destroy' ] )->whereNumber( 'coupon' )->name( 'destroy' );
+        } );
+
+        // Shipping: zones in match order, and each zone's methods.
+        Route::get( 'shipping', [ ShippingController::class, 'index' ] )->name( 'shipping.index' );
+        Route::post( 'shipping/zones', [ ShippingController::class, 'store' ] )->name( 'shipping.zones.store' );
+        Route::put( 'shipping/zones/{zone}', [ ShippingController::class, 'update' ] )->whereNumber( 'zone' )->name( 'shipping.zones.update' );
+        Route::get( 'shipping/zones/{zone}/delete', [ ShippingController::class, 'deletion' ] )->whereNumber( 'zone' )->name( 'shipping.zones.deletion' );
+        Route::delete( 'shipping/zones/{zone}', [ ShippingController::class, 'destroy' ] )->whereNumber( 'zone' )->name( 'shipping.zones.destroy' );
+        Route::get( 'shipping/methods/config', [ ShippingMethodsController::class, 'config' ] )->name( 'shipping.methods.config' );
+        Route::post( 'shipping/zones/{zone}/methods', [ ShippingMethodsController::class, 'store' ] )->whereNumber( 'zone' )->name( 'shipping.methods.store' );
+        Route::put( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'update' ] )->whereNumber( 'method' )->name( 'shipping.methods.update' );
+        Route::post( 'shipping/methods/{method}/move', [ ShippingMethodsController::class, 'move' ] )->whereNumber( 'method' )->name( 'shipping.methods.move' );
+        Route::get( 'shipping/methods/{method}/delete', [ ShippingMethodsController::class, 'deletion' ] )->whereNumber( 'method' )->name( 'shipping.methods.deletion' );
+        Route::delete( 'shipping/methods/{method}', [ ShippingMethodsController::class, 'destroy' ] )->whereNumber( 'method' )->name( 'shipping.methods.destroy' );
+
+        // Tax: the classes, the rates table (with its bulk and export
+        // routes) and the rates CSV import, which checks a file before it
+        // applies it.
+        Route::get( 'tax', [ TaxController::class, 'index' ] )->name( 'tax.index' );
+        ResourceTableRoutes::register( 'tax', TaxController::class );
+        Route::post( 'tax/rates', [ TaxController::class, 'store' ] )->name( 'tax.rates.store' );
+        Route::get( 'tax/rates/download', [ TaxController::class, 'download' ] )->name( 'tax.rates.download' );
+        Route::put( 'tax/rates/{rate}', [ TaxController::class, 'update' ] )->whereNumber( 'rate' )->name( 'tax.rates.update' );
+        Route::post( 'tax/classes', [ TaxClassesController::class, 'store' ] )->name( 'tax.classes.store' );
+        Route::put( 'tax/classes/{class}', [ TaxClassesController::class, 'update' ] )->whereNumber( 'class' )->name( 'tax.classes.update' );
+        Route::get( 'tax/classes/{class}/delete', [ TaxClassesController::class, 'deletion' ] )->whereNumber( 'class' )->name( 'tax.classes.deletion' );
+        Route::delete( 'tax/classes/{class}', [ TaxClassesController::class, 'destroy' ] )->whereNumber( 'class' )->name( 'tax.classes.destroy' );
+        Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'tax.import.check' );
+        Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
+        Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
     } );
