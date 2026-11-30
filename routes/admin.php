@@ -43,6 +43,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionCouponsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReviewsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SettingsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingMethodsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
@@ -255,4 +256,10 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::post( 'tax/import/check', [ TaxImportController::class, 'check' ] )->name( 'tax.import.check' );
         Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
         Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
+
+        // Settings: one tab per settings group, custom tab or Satellites; a
+        // group's form saves here, and a changed setting resets to its default.
+        Route::get( 'settings/{group}', [ SettingsController::class, 'show' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.show' );
+        Route::put( 'settings/{group}', [ SettingsController::class, 'update' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.update' );
+        Route::post( 'settings/{group}/reset', [ SettingsController::class, 'reset' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.reset' );
     } );

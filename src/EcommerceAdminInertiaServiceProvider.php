@@ -42,6 +42,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Registries\CustomerTabRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\OrderPanelRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\PickerSourceRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Registries\ProductTypePanelRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\SettingsTabRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
 use ArtisanPackUI\EcommerceAdminInertia\Support\ConfigSchemas;
 use Illuminate\Support\Facades\Route;
@@ -227,6 +228,8 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
 
             return $registry;
         } );
+
+        $this->app->singleton( SettingsTabRegistry::class, static fn (): SettingsTabRegistry => new SettingsTabRegistry() );
 
         $this->registerTranslations();
     }

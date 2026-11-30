@@ -213,6 +213,16 @@ final class Pages
     public const TAX_INDEX = self::PREFIX . 'Tax/Index';
 
     /**
+     * The settings screen (one tab per settings group, custom tab or
+     * Satellites).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SETTINGS_SHOW = self::PREFIX . 'Settings/Show';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0
