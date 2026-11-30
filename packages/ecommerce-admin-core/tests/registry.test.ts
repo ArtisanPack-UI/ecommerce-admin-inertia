@@ -82,6 +82,8 @@ describe('createRegistries', () => {
       'customerTabs',
       'productTypePanels',
       'settingsTabs',
+      'dashboardWidgets',
+      'tableCells',
     ]);
     expect(registries.orderPanels.all()).toEqual([]);
     expect(registries.settingsTabs.all()).toEqual([]);

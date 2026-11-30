@@ -13,14 +13,19 @@ declare( strict_types=1 );
 
 namespace ArtisanPackUI\EcommerceAdminInertia\Support;
 
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\NavigationPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Spotlight\AdminSpotlight;
 use Illuminate\Http\Request;
 
 /**
  * Builds the `ecommerceAdmin` shared prop (typed as `EcommerceAdminSharedProps`
  * in `@artisanpack-ui/ecommerce-admin-core`).
  *
- * Feature areas add their keys here (the navigation, the command palette,
- * real-time settings); satellites and hosts add theirs with the
+ * Besides the locale, routes and toasts it carries what the layout draws:
+ * the store name, the sidebar navigation ({@see NavigationPresenter}), the
+ * command palette ({@see AdminSpotlight::props()}) and the real-time
+ * settings ({@see AdminBroadcasts::props()}). Feature areas add their keys
+ * here; satellites and hosts add theirs with the
  * `ap.ecommerceAdminInertia.sharedProps` filter.
  *
  * @package    ArtisanPack_UI
@@ -60,6 +65,7 @@ final class SharedProps
     public static function resolve( Request $request ): array
     {
         $locale = app()->getLocale();
+        $user   = $request->user();
 
         $props = [
             'locale'    => $locale,
@@ -69,6 +75,16 @@ final class SharedProps
                 'base'       => AdminRoutes::has( 'dashboard' ) ? AdminRoutes::url( 'dashboard' ) : url( AdminRoutes::pathPrefix() ),
             ],
             'toasts'    => Toasts::pull(),
+            'store'     => [
+                'name' => (string) config( 'app.name' ),
+                'url'  => AdminRoutes::has( 'dashboard' ) ? AdminRoutes::url( 'dashboard' ) : null,
+            ],
+            'nav'       => [
+                'url'      => AdminRoutes::has( 'nav' ) ? AdminRoutes::url( 'nav', [], false ) : null,
+                'sections' => NavigationPresenter::sections( $user ),
+            ],
+            'spotlight' => AdminSpotlight::props( $user ),
+            'realtime'  => AdminBroadcasts::props( $user ),
         ];
 
         /**

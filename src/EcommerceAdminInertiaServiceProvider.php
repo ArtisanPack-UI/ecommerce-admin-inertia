@@ -20,6 +20,19 @@ use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\EditPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\FulfillmentPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\RefundsPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CategoryPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CustomerPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\ProductPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\TagPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\VariantPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\ConfigFormRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\OrderPanelRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\PickerSourceRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
+use ArtisanPackUI\EcommerceAdminInertia\Support\ConfigSchemas;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -89,7 +102,24 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
     public const LANG_NAMESPACE = 'ecommerce-admin';
 
     /**
-     * Registers the package configuration and the translations.
+     * The built-in order detail panels, as `key => [ column, position, props provider ]`.
+     * Satellites register theirs after these (default position 100) and may
+     * unregister or replace one by key. Each panel's client component has the
+     * same key.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{0: string, 1: int, 2: callable-string}>
+     */
+    public const ORDER_PANELS = [
+        'fulfillment' => [ 'main', 10, FulfillmentPanelPresenter::class . '::present' ],
+        'refunds'     => [ 'main', 20, RefundsPanelPresenter::class . '::present' ],
+        'edits'       => [ 'main', 30, EditPanelPresenter::class . '::present' ],
+    ];
+
+    /**
+     * Registers the package configuration, the picker sources and config-form
+     * schemas, and the translations.
      *
      * @since 1.0.0
      *
@@ -101,6 +131,36 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
             __DIR__ . '/../config/artisanpack/ecommerce-admin-inertia.php',
             self::CONFIG_KEY,
         );
+
+        $this->app->singleton( PickerSourceRegistry::class, static function (): PickerSourceRegistry {
+            $registry = new PickerSourceRegistry();
+
+            $registry->register( 'product', new ProductPickerSource() );
+            $registry->register( 'variant', new VariantPickerSource() );
+            $registry->register( 'customer', new CustomerPickerSource() );
+            $registry->register( 'category', new CategoryPickerSource() );
+            $registry->register( 'tag', new TagPickerSource() );
+
+            return $registry;
+        } );
+
+        $this->app->singleton( ConfigFormRegistry::class, static function (): ConfigFormRegistry {
+            $registry = new ConfigFormRegistry();
+
+            ConfigSchemas::register( $registry );
+
+            return $registry;
+        } );
+
+        $this->app->singleton( OrderPanelRegistry::class, static function (): OrderPanelRegistry {
+            $registry = new OrderPanelRegistry();
+
+            foreach ( self::ORDER_PANELS as $key => [ $column, $position, $props ] ) {
+                $registry->register( $key, $key, $column, $position, $props );
+            }
+
+            return $registry;
+        } );
 
         $this->registerTranslations();
     }
@@ -122,6 +182,7 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
         $this->registerViews();
         $this->registerCommands();
         $this->registerRoutes();
+        CmsMenu::subscribe();
     }
 
     /**

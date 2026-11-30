@@ -11,6 +11,10 @@
     `dir` follows the locale: right-to-left languages (Arabic, Hebrew,
     Persian, Urdu, ...) get `dir="rtl"`.
 
+    The Vite entries are `inertia.entry`, filterable with
+    `ap.ecommerceAdminInertia.layout.viteEntries` (add the host's own
+    stylesheet, for example).
+
     Publish with `php artisan vendor:publish --tag=ecommerce-admin-inertia-views`.
 
     @package    ArtisanPack_UI
@@ -23,6 +27,11 @@
 
     $entry = (string) config( 'artisanpack.ecommerce-admin-inertia.inertia.entry', 'resources/js/ecommerce-admin.tsx' );
     $stack = (string) config( 'artisanpack.ecommerce-admin-inertia.inertia.stack', 'react' );
+
+    $viteEntries = array_values( array_filter(
+        (array) applyFilters( 'ap.ecommerceAdminInertia.layout.viteEntries', [ $entry ] ),
+        static fn ( mixed $viteEntry ): bool => is_string( $viteEntry ) && '' !== $viteEntry,
+    ) );
 @endphp
 <!DOCTYPE html>
 <html lang="{{ Translations::htmlLang() }}" dir="{{ Translations::direction() }}">
@@ -35,7 +44,9 @@
     @if ( 'react' === $stack )
         @viteReactRefresh
     @endif
-    @vite( $entry )
+    @if ( [] !== $viteEntries )
+        @vite( $viteEntries )
+    @endif
     @inertiaHead
 </head>
 <body class="ecommerce-admin">
