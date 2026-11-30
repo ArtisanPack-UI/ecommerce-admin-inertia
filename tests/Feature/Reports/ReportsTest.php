@@ -295,6 +295,12 @@ it( 'sends an invalid export back to the report', function (): void {
         ->assertRedirect( route( 'artisanpack.ecommerce.admin.reports.show', [ 'report' => 'sales', ...$query ] ) );
 } );
 
+it( 'keeps an invalid export on its own report when the query names another', function (): void {
+    $url = route( 'artisanpack.ecommerce.admin.reports.export', [ 'report' => 'sales' ] ) . '?report=tax&preset=custom&from=2026-03-10&to=2026-03-01';
+
+    $this->get( $url )->assertRedirectContains( '/reports/sales?' );
+} );
+
 it( 'renders a satellite report as a generic table', function (): void {
     app( ReportRegistry::class )->register( 'cohorts', new class extends Report {
         public function run( ?ReportRange $range, array $options = [] ): array

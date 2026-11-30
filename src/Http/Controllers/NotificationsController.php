@@ -111,7 +111,13 @@ class NotificationsController extends Controller
      */
     public function edit( Request $request, string $template ): Response
     {
-        $model = NotificationTemplate::query()->find( (int) $template ) ?? abort( 404 );
+        $model = NotificationTemplate::query()->find( (int) $template );
+
+        if ( null === $model ) {
+            $this->authorizeEcommerce( 'viewAny', NotificationTemplate::class );
+
+            abort( 404 );
+        }
 
         $this->authorizeEcommerce( 'view', $model );
 

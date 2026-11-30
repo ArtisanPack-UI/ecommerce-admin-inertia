@@ -211,6 +211,20 @@ it( 'edits an automation and keeps, replaces or removes its signing secret', fun
     expect( $automation->fresh()->trigger_config )->not->toHaveKey( 'secret' );
 } );
 
+it( 'never flashes a typed signing secret into the session when a save fails', function ( array $invalid, string $field ): void {
+    $form = automationForm( $invalid );
+
+    $form['config']['secret'] = 'typed-secret';
+
+    $this->post( automationRoute( 'store' ), $form )->assertSessionHasErrors( $field );
+
+    expect( session()->getOldInput( 'config.secret' ) )->toBeNull()
+        ->and( session()->getOldInput( 'config.url' ) )->toBe( $form['config']['url'] );
+} )->with( [
+    'the request rules'      => [ [ 'to_column_id' => '' ], 'to_column_id' ],
+    'the trigger settings'   => [ [ 'config' => [ 'url' => 'not a url', 'secret' => '' ] ], 'config.url' ],
+] );
+
 it( 'keeps the stored secret only while the trigger stays the same', function (): void {
     $automation = webhookAutomation();
 

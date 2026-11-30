@@ -113,7 +113,7 @@ class KanbanAutomationsController extends Controller
 
         abort_if( null === $board, 404 );
 
-        $board->automations()->create( $this->attributes( $request, null ) );
+        $board->automations()->create( $this->safeAttributes( $request, null ) );
 
         Toasts::success( __( 'Automation saved.' ) );
 
@@ -141,7 +141,7 @@ class KanbanAutomationsController extends Controller
             return back( 303 );
         }
 
-        $automation->fill( $this->attributes( $request, $automation ) )->save();
+        $automation->fill( $this->safeAttributes( $request, $automation ) )->save();
 
         Toasts::success( __( 'Automation saved.' ) );
 
@@ -223,6 +223,28 @@ class KanbanAutomationsController extends Controller
         }
 
         return back( 303 );
+    }
+
+    /**
+     * The attributes to save, with a validation failure redirected back
+     * without the typed signing secret in the old input.
+     *
+     * @since 1.0.0
+     *
+     * @param  SaveKanbanAutomationRequest  $request     The validated request.
+     * @param  KanbanAutomation|null        $automation  The stored automation; null when adding.
+     *
+     * @throws ValidationException When the settings or conditions are invalid.
+     *
+     * @return array{from_column_id: int|null, to_column_id: int, trigger_key: string, trigger_config: array<string, mixed>, conditions: array<int|string, mixed>, is_active: bool}
+     */
+    private function safeAttributes( SaveKanbanAutomationRequest $request, ?KanbanAutomation $automation ): array
+    {
+        try {
+            return $this->attributes( $request, $automation );
+        } catch ( ValidationException $exception ) {
+            throw $request->withoutSecret( $exception );
+        }
     }
 
     /**

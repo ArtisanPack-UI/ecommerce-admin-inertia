@@ -299,6 +299,14 @@ it( 'sends select options and the time zones the form needs', function (): void 
         ->and( settingsPage( 'reviews' )['timezones'] )->toBe( [] );
 } );
 
+it( 'keeps an engine settings group keyed satellites as a form tab', function (): void {
+    app( SettingsRegistry::class )->addGroup( 'satellites', 'Satellite settings', 500 );
+
+    $tab = collect( SettingsPresenter::tabs( auth()->user() ) )->firstWhere( 'key', 'satellites' );
+
+    expect( $tab )->toMatchArray( [ 'label' => 'Satellite settings', 'kind' => 'form' ] );
+} );
+
 it( 'lists the registered satellites read-only', function (): void {
     $props = settingsPage( 'satellites' );
 

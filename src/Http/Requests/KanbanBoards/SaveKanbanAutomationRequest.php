@@ -16,7 +16,10 @@ namespace ArtisanPackUI\EcommerceAdminInertia\Http\Requests\KanbanBoards;
 use ArtisanPackUI\Ecommerce\Models\KanbanAutomation;
 use ArtisanPackUI\Ecommerce\Models\KanbanColumn;
 use ArtisanPackUI\EcommerceAdminInertia\Support\KanbanBoards;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 /**
@@ -49,6 +52,26 @@ class SaveKanbanAutomationRequest extends KanbanBoardPartRequest
         $id = $this->route( 'automation' );
 
         return null === $id ? null : KanbanAutomation::query()->where( 'board_id', (int) $this->route( 'board' ) )->find( (int) $id );
+    }
+
+    /**
+     * Gives a validation failure a redirect that keeps the old input without
+     * the typed signing secret, so the secret is never flashed into the
+     * session store.
+     *
+     * @since 1.0.0
+     *
+     * @param  ValidationException  $exception  The validation failure.
+     *
+     * @return ValidationException The same failure, carrying its redirect.
+     */
+    public function withoutSecret( ValidationException $exception ): ValidationException
+    {
+        $exception->response ??= back( 303 )
+            ->withInput( Arr::except( $this->input(), [ 'config.secret' ] ) )
+            ->withErrors( $exception->errors(), $exception->errorBag );
+
+        return $exception;
     }
 
     /**
@@ -120,6 +143,22 @@ class SaveKanbanAutomationRequest extends KanbanBoardPartRequest
             'to_column_id'   => __( 'to column' ),
             'trigger_key'    => __( 'trigger' ),
         ];
+    }
+
+    /**
+     * Fails validation without flashing the typed signing secret.
+     *
+     * @since 1.0.0
+     *
+     * @param  ValidatorContract  $validator  The failed validator.
+     *
+     * @throws ValidationException Always.
+     *
+     * @return void
+     */
+    protected function failedValidation( ValidatorContract $validator ): void
+    {
+        throw $this->withoutSecret( ( new ValidationException( $validator ) )->errorBag( $this->errorBag ) );
     }
 
     /**

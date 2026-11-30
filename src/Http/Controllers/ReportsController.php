@@ -78,7 +78,7 @@ class ReportsController extends Controller
         $export = ReportsPresenter::fromRequest( $report, $request )->export();
 
         if ( null === $export ) {
-            return redirect()->to( AdminRoutes::url( 'reports.show', [ 'report' => $report, ...$request->query() ] ), 303 );
+            return redirect()->to( AdminRoutes::url( 'reports.show', [ ...$request->query(), 'report' => $report ] ), 303 );
         }
 
         $csv = Csv::build( $export['headers'], $export['rows'] );

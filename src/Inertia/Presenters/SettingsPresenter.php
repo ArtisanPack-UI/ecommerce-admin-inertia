@@ -177,7 +177,7 @@ final class SettingsPresenter
         }
 
         if ( ! $registry->has( self::SATELLITES_TAB ) ) {
-            $tabs[ self::SATELLITES_TAB ] = [
+            $tabs[ self::SATELLITES_TAB ] ??= [
                 'key'         => self::SATELLITES_TAB,
                 'label'       => __( 'Satellites' ),
                 'description' => __( 'Packages that extend the store. Uninstall a satellite with php artisan ecommerce:satellite:uninstall.' ),

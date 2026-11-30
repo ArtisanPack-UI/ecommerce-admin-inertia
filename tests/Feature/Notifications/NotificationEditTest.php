@@ -112,6 +112,14 @@ it( 'is denied without notificationTemplate.view', function (): void {
     $this->get( notificationRoute( 'edit', $template ) )->assertForbidden();
 } );
 
+it( 'is denied, not told a template is missing, without notificationTemplate.viewAny', function (): void {
+    grantAbilities( [ 'order.viewAny' ] );
+    Gate::define( 'ecommerce.notificationTemplate.viewAny', static fn (): bool => false );
+
+    $this->get( route( 'artisanpack.ecommerce.admin.notifications.edit', [ 'template' => 9999 ] ) )->assertForbidden();
+    $this->put( route( 'artisanpack.ecommerce.admin.notifications.update', [ 'template' => 9999 ] ), [] )->assertForbidden();
+} );
+
 it( 'returns not found for a missing template', function (): void {
     $this->get( route( 'artisanpack.ecommerce.admin.notifications.edit', [ 'template' => 9999 ] ) )->assertNotFound();
 } );

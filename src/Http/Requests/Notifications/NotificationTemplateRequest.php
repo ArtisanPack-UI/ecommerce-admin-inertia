@@ -64,7 +64,13 @@ class NotificationTemplateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return Gate::forUser( $this->user() )->allows( 'update', $this->template() );
+        $gate = Gate::forUser( $this->user() );
+
+        if ( null === NotificationTemplate::query()->find( (int) $this->route( 'template' ) ) && $gate->denies( 'viewAny', NotificationTemplate::class ) ) {
+            return false;
+        }
+
+        return $gate->allows( 'update', $this->template() );
     }
 
     /**
