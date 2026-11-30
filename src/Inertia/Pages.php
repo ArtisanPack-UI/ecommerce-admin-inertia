@@ -223,6 +223,15 @@ final class Pages
     public const SETTINGS_SHOW = self::PREFIX . 'Settings/Show';
 
     /**
+     * A report: its range and options, key figures, chart and table.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REPORTS_SHOW = self::PREFIX . 'Reports/Show';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

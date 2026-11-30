@@ -19,3 +19,4 @@ export type * from './promotions';
 export type * from './shipping';
 export type * from './tax';
 export type * from './settings';
+export type * from './reports';

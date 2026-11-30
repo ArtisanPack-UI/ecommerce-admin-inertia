@@ -42,6 +42,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductImportsControlle
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ProductsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionCouponsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReportsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ReviewsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SettingsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingController;
@@ -262,4 +263,9 @@ Route::prefix( AdminRoutes::pathPrefix() )
         Route::get( 'settings/{group}', [ SettingsController::class, 'show' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.show' );
         Route::put( 'settings/{group}', [ SettingsController::class, 'update' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.update' );
         Route::post( 'settings/{group}/reset', [ SettingsController::class, 'reset' ] )->where( 'group', '[a-z0-9_-]+' )->name( 'settings.reset' );
+
+        // Reports: one report on the shared frame, its range and options in
+        // the query string, and its table as CSV.
+        Route::get( 'reports/{report}', [ ReportsController::class, 'show' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.show' );
+        Route::get( 'reports/{report}/export', [ ReportsController::class, 'export' ] )->where( 'report', '[a-z0-9_-]+' )->name( 'reports.export' );
     } );
