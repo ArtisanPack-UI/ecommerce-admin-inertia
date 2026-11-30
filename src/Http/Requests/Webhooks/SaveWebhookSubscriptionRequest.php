@@ -121,7 +121,8 @@ class SaveWebhookSubscriptionRequest extends FormRequest
     }
 
     /**
-     * The values to save.
+     * The values to save. A form that leaves out `is_active` keeps the
+     * subscription's stored state (on for a new one).
      *
      * @since 1.0.0
      *
@@ -133,7 +134,7 @@ class SaveWebhookSubscriptionRequest extends FormRequest
             'name'      => trim( (string) $this->validated( 'name' ) ),
             'url'       => trim( (string) $this->validated( 'url' ) ),
             'events'    => array_values( array_map( 'strval', (array) $this->validated( 'events' ) ) ),
-            'is_active' => $this->boolean( 'is_active', true ),
+            'is_active' => $this->boolean( 'is_active', $this->subscription()?->is_active ?? true ),
         ];
     }
 

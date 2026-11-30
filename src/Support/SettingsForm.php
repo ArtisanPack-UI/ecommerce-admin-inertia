@@ -16,13 +16,15 @@ namespace ArtisanPackUI\EcommerceAdminInertia\Support;
 use ArtisanPackUI\Ecommerce\Registries\SettingsRegistry;
 use ArtisanPackUI\Ecommerce\Settings\SettingDefinition;
 use ArtisanPackUI\Ecommerce\Settings\SettingsRepository;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns a settings group's stored values into the settings form's shape
  * and back, as ecommerce-admin-livewire's `Settings\Show` did.
  *
  * The form is keyed by {@see self::field()} (the setting key with `__` for
- * dots, so a key doesn't nest), and holds a string for most types, a bool
+ * dots, so a key doesn't nest); settings whose keys map to the same field
+ * are left off the form (see {@see self::definitions()}), and holds a string for most types, a bool
  * for `boolean`, a list of strings for `multiselect`, one entry per line
  * for `list`, and `{ _uid, key, value }` rows for `map`.
  *
@@ -48,6 +50,33 @@ final class SettingsForm
     }
 
     /**
+     * The group's settings that have a form field of their own. Two keys that
+     * map to one field (`tax.label` and `tax__label`) would overwrite each
+     * other on save, so both are left off the form and a warning is logged.
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $group  The group key.
+     *
+     * @return array<string, SettingDefinition>
+     */
+    public static function definitions( string $group ): array
+    {
+        $definitions = app( SettingsRegistry::class )->definitions( $group );
+        $fields      = array_count_values( array_map( static fn ( $key ): string => self::field( (string) $key ), array_keys( $definitions ) ) );
+
+        foreach ( array_keys( $definitions ) as $key ) {
+            if ( $fields[ self::field( (string) $key ) ] > 1 ) {
+                Log::warning( sprintf( 'Setting "%s" shares the form field "%s" with another setting in group "%s"; neither is shown on the settings form.', $key, self::field( (string) $key ), $group ) );
+
+                unset( $definitions[ $key ] );
+            }
+        }
+
+        return $definitions;
+    }
+
+    /**
      * A group's current values in form shape.
      *
      * @since 1.0.0
@@ -61,7 +90,7 @@ final class SettingsForm
         $repository = app( SettingsRepository::class );
         $form       = [];
 
-        foreach ( app( SettingsRegistry::class )->definitions( $group ) as $key => $definition ) {
+        foreach ( self::definitions( $group ) as $key => $definition ) {
             $form[ self::field( $key ) ] = self::formValue( $definition, $repository->get( $key ) );
         }
 
@@ -108,7 +137,7 @@ final class SettingsForm
     {
         $values = [];
 
-        foreach ( app( SettingsRegistry::class )->definitions( $group ) as $key => $definition ) {
+        foreach ( self::definitions( $group ) as $key => $definition ) {
             $field = self::field( $key );
 
             if ( ! array_key_exists( $field, $form ) ) {
@@ -118,7 +147,7 @@ final class SettingsForm
             $value = $form[ $field ];
 
             $values[ $key ] = match ( $definition->type ) {
-                'list'        => array_values( array_filter( array_map( 'trim', preg_split( '/[\r\n,]+/', is_scalar( $value ) ? (string) $value : '' ) ?: [] ), static fn ( string $line ): bool => '' !== $line ) ),
+                'list'        => array_values( array_filter( array_map( 'trim', preg_split( '/[\r\n]+/', is_scalar( $value ) ? (string) $value : '' ) ?: [] ), static fn ( string $line ): bool => '' !== $line ) ),
                 'map'         => self::mapValue( is_array( $value ) ? $value : [] ),
                 'multiselect' => array_values( array_map( 'strval', array_filter( (array) $value, 'is_scalar' ) ) ),
                 'boolean'     => filter_var( $value, FILTER_VALIDATE_BOOLEAN ),

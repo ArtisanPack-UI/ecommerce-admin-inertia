@@ -200,6 +200,16 @@ it( 'edits a subscription without touching its secret', function (): void {
         ->and( session( WebhooksPresenter::SECRET_SESSION_KEY ) )->toBeNull();
 } );
 
+it( 'keeps a disabled subscription disabled when an edit leaves out is_active', function (): void {
+    $subscription = WebhookSubscription::factory()->create( [ 'name' => 'Paused', 'is_active' => false ] );
+
+    $this->put( webhookRoute( 'update', $subscription ), [ 'name' => 'Renamed', 'url' => (string) $subscription->url, 'events' => [ '*' ] ] )
+        ->assertSessionHasNoErrors();
+
+    expect( $subscription->refresh()->name )->toBe( 'Renamed' )
+        ->and( $subscription->is_active )->toBeFalse();
+} );
+
 it( 'deletes a subscription and its deliveries with its confirmation token', function (): void {
     $subscription = WebhookSubscription::factory()->create( [ 'name' => 'Gone' ] );
     WebhookDelivery::factory()->create( [ 'subscription_id' => $subscription->id ] );

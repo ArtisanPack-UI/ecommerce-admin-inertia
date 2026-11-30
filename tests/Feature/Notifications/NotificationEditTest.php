@@ -208,7 +208,22 @@ it( 'rejects preview data that is not a JSON object', function ( string $json ):
 
     $this->put( notificationRoute( 'update', $template ), [ 'preview_json' => $json ] + notificationSources( $template ) )
         ->assertSessionHasErrors( [ 'preview_json' ] );
-} )->with( [ 'broken' => '{"Order": ', 'list' => '[1, 2]', 'scalar' => '"text"' ] );
+} )->with( [ 'broken' => '{"Order": ', 'list' => '[1, 2]', 'empty list' => '[]', 'scalar' => '"text"' ] );
+
+it( 'accepts any JSON object as preview data, even one with numeric keys', function (): void {
+    expect( TemplateEditor::previewData( '{"0": "x"}' ) )->toBe( [ 0 => 'x' ] )
+        ->and( TemplateEditor::previewData( '{}' ) )->toBe( [] )
+        ->and( TemplateEditor::previewData( '  ' ) )->toBe( [] );
+} );
+
+it( 'saves empty preview data as an empty object', function (): void {
+    $template = NotificationTemplate::factory()->create();
+
+    $this->put( notificationRoute( 'update', $template ), [ 'preview_json' => '' ] + notificationSources( $template ) )
+        ->assertSessionHasNoErrors();
+
+    expect( $template->refresh()->preview_data )->toBe( [] );
+} );
 
 it( 'requires a body', function (): void {
     $template = NotificationTemplate::factory()->create();
@@ -456,6 +471,13 @@ it( 'builds insert snippets for list variables', function (): void {
         [ 'path' => 'Order.number', 'snippet' => '{{ Order.number }}' ],
         [ 'path' => 'Order.items.*.name', 'snippet' => '{% for item in Order.items %}{{ item.name }}{% endfor %}' ],
         [ 'path' => 'Order.tags.*', 'snippet' => '{% for item in Order.tags %}{{ item }}{% endfor %}' ],
+    ] );
+} );
+
+it( 'nests one loop per list in insert snippets', function (): void {
+    expect( TemplateEditor::variableSnippets( [ 'Order.items.*.option_lines.*.label', 'Order.items.*.codes.*' ] ) )->toBe( [
+        [ 'path' => 'Order.items.*.option_lines.*.label', 'snippet' => '{% for item in Order.items %}{% for item2 in item.option_lines %}{{ item2.label }}{% endfor %}{% endfor %}' ],
+        [ 'path' => 'Order.items.*.codes.*', 'snippet' => '{% for item in Order.items %}{% for item2 in item.codes %}{{ item2 }}{% endfor %}{% endfor %}' ],
     ] );
 } );
 

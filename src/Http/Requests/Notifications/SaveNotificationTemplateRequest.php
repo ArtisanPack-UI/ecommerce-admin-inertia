@@ -38,7 +38,7 @@ class SaveNotificationTemplateRequest extends NotificationTemplateSourceRequest
         return [
             'subject'      => [ 'nullable', 'string', 'max:' . TemplateEditor::MAX_SUBJECT ],
             'body'         => [ 'required', 'string', 'max:' . TemplateEditor::MAX_BODY ],
-            'preview_json' => [ 'required', 'string', 'max:' . TemplateEditor::MAX_PREVIEW_BYTES ],
+            'preview_json' => [ 'nullable', 'string', 'max:' . TemplateEditor::MAX_PREVIEW_BYTES ],
         ];
     }
 }

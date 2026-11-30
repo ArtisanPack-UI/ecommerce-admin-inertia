@@ -97,7 +97,7 @@ final class SettingsPresenter
         $isForm       = 'form' === $tab['kind'];
         $canUpdate    = Gate::forUser( $user )->allows( 'update', EcommerceSetting::class );
         $baseCurrency = strtoupper( (string) $repository->get( SettingsRepository::BASE_CURRENCY_KEY ) );
-        $definitions  = $isForm ? array_values( app( SettingsRegistry::class )->definitions( $tab['key'] ) ) : [];
+        $definitions  = $isForm ? array_values( SettingsForm::definitions( $tab['key'] ) ) : [];
         $pending      = null !== $pendingBaseCurrency ? strtoupper( $pendingBaseCurrency ) : null;
         $hasBase      = [] !== array_filter( $definitions, static fn ( SettingDefinition $definition ): bool => SettingsRepository::BASE_CURRENCY_KEY === $definition->key );
 

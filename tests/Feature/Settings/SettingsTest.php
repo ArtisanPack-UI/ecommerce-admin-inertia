@@ -262,6 +262,31 @@ it( 'shows whether each payment credential is configured without showing it', fu
         ->and( $props['gateways'] )->toBe( [ 'registered' => [], 'message' => 'No payment gateway is registered. Enable Stripe above, or install a gateway satellite.' ] );
 } );
 
+it( 'keeps commas inside a list entry, one entry per line', function (): void {
+    app( SettingsRegistry::class )->define( [ 'key' => 'checkout.company_names', 'group' => 'checkout', 'type' => 'list', 'rules' => [ 'nullable' ], 'item_rules' => [ 'string' ] ] );
+
+    saveSettings( 'checkout', [ 'checkout__company_names' => "ACME, Inc.\nGlobex" ] )->assertSessionHasNoErrors();
+
+    expect( settingsRepository()->get( 'checkout.company_names' ) )->toBe( [ 'ACME, Inc.', 'Globex' ] );
+} );
+
+it( 'leaves settings whose keys share a form field off the form', function (): void {
+    $registry = app( SettingsRegistry::class );
+    $registry->define( [ 'key' => 'checkout.dup.label', 'group' => 'checkout', 'type' => 'string', 'rules' => [ 'nullable', 'string' ] ] );
+    $registry->define( [ 'key' => 'checkout.dup__label', 'group' => 'checkout', 'type' => 'string', 'rules' => [ 'nullable', 'string' ] ] );
+
+    $props = settingsPage( 'checkout' );
+
+    expect( settingsField( $props, 'checkout.dup.label' ) )->toBeNull()
+        ->and( settingsField( $props, 'checkout.dup__label' ) )->toBeNull()
+        ->and( $props['form'] )->not->toHaveKey( 'checkout__dup__label' );
+
+    saveSettings( 'checkout', [ 'checkout__dup__label' => 'Overwritten' ] )->assertSessionHasNoErrors();
+
+    expect( settingsRepository()->get( 'checkout.dup.label' ) )->toBeNull()
+        ->and( settingsRepository()->get( 'checkout.dup__label' ) )->toBeNull();
+} );
+
 it( 'edits list and key/value settings', function (): void {
     saveSettings( 'notifications', [ 'notifications__admin_emails' => "ops@acme.test\n\nowner@acme.test" ] )->assertSessionHasNoErrors();
 

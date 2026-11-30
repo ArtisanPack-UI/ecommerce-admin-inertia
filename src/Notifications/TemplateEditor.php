@@ -18,6 +18,7 @@ use ArtisanPackUI\Ecommerce\Models\NotificationTemplate;
 use ArtisanPackUI\Ecommerce\Services\NotificationTemplateService;
 use Illuminate\Support\Facades\RateLimiter;
 use JsonException;
+use stdClass;
 
 /**
  * What the notification template editor checks and renders (spec §7.8).
@@ -259,16 +260,16 @@ final class TemplateEditor
         }
 
         try {
-            $data = json_decode( $json, true, 64, JSON_THROW_ON_ERROR );
+            $data = json_decode( $json, false, 64, JSON_THROW_ON_ERROR );
         } catch ( JsonException ) {
             return null;
         }
 
-        if ( ! is_array( $data ) || ( [] !== $data && array_is_list( $data ) ) ) {
+        if ( ! $data instanceof stdClass ) {
             return null;
         }
 
-        return $data;
+        return (array) json_decode( $json, true, 64, JSON_THROW_ON_ERROR );
     }
 
     /**
@@ -474,7 +475,8 @@ final class TemplateEditor
 
     /**
      * Each declared variable with the Twig to insert for it. Paths through a
-     * list (`Order.items.*.name`) insert a loop over the list.
+     * list (`Order.items.*.name`) insert a loop over the list, one nested
+     * loop per list (`item`, `item2`, …) for paths through several.
      *
      * @since 1.0.0
      *
@@ -487,18 +489,8 @@ final class TemplateEditor
         $snippets = [];
 
         foreach ( $paths as $path ) {
-            $path = (string) $path;
-
-            if ( str_contains( $path, '.*.' ) ) {
-                [ $list, $field ] = explode( '.*.', $path, 2 );
-                $snippet          = '{% for item in ' . $list . ' %}{{ item.' . $field . ' }}{% endfor %}';
-            } elseif ( str_ends_with( $path, '.*' ) ) {
-                $snippet = '{% for item in ' . substr( $path, 0, -2 ) . ' %}{{ item }}{% endfor %}';
-            } else {
-                $snippet = '{{ ' . $path . ' }}';
-            }
-
-            $snippets[] = [ 'path' => $path, 'snippet' => $snippet ];
+            $path       = (string) $path;
+            $snippets[] = [ 'path' => $path, 'snippet' => self::variableSnippet( $path ) ];
         }
 
         return $snippets;
@@ -562,6 +554,40 @@ final class TemplateEditor
         );
 
         return array_values( array_diff( array_unique( $locales ), $used ) );
+    }
+
+    /**
+     * The Twig to insert for one variable path: a plain output, or one loop
+     * per list the path runs through, with the field inside the innermost.
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $path  The variable path.
+     *
+     * @return string
+     */
+    private static function variableSnippet( string $path ): string
+    {
+        $endsInList = str_ends_with( $path, '.*' );
+        $segments   = explode( '.*.', $endsInList ? substr( $path, 0, -2 ) : $path );
+
+        if ( 1 === count( $segments ) && ! $endsInList ) {
+            return '{{ ' . $path . ' }}';
+        }
+
+        $field  = $endsInList ? null : array_pop( $segments );
+        $open   = '';
+        $close  = '';
+        $source = null;
+
+        foreach ( $segments as $index => $list ) {
+            $loop   = 0 === $index ? 'item' : 'item' . ( $index + 1 );
+            $open .= '{% for ' . $loop . ' in ' . ( null === $source ? $list : $source . '.' . $list ) . ' %}';
+            $close .= '{% endfor %}';
+            $source = $loop;
+        }
+
+        return $open . '{{ ' . $source . ( null === $field ? '' : '.' . $field ) . ' }}' . $close;
     }
 
     /**
