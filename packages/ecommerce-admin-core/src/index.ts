@@ -86,3 +86,15 @@ export {
   contrastRatio,
   refundLineAmount,
 } from './orders';
+
+export {
+  PRODUCT_FORM_TABS,
+  missingVariantCombinations,
+  newVariantRow,
+  productFormErrorTabs,
+  productFormTabFor,
+  unsavedChangesMessage,
+  variantMatrixSize,
+  variantSkuClashes,
+} from './products';
+export type { VariantCombination } from './products';
