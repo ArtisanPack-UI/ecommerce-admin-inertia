@@ -482,9 +482,12 @@ export interface OrderPanel<TProps = Record<string, unknown>> {
 /**
  * An order's page props.
  *
- * After a write, reload `reload` (a redirect back reloads them all). On an
- * order broadcast whose order is `orderId`, reload `version`; when it changed,
- * show the "changed elsewhere" banner.
+ * After a write, reload `reload` (a redirect back reloads them all); it
+ * includes the shared `ecommerceAdmin` prop, which carries the write's toast
+ * and the fresh nav badges. On an order broadcast whose order is `orderId`,
+ * reload `version`; when it changed, show the "changed elsewhere" banner.
+ * Keep the timeline's filter and length in the URL as `timeline_filter` and
+ * `timeline_limit` so reloads keep them.
  *
  * @since 1.0.0
  */

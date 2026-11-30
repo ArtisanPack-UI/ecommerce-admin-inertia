@@ -250,6 +250,19 @@ it( 'ignores lines for another order\'s items', function (): void {
     expect( Refund::query()->with( 'items' )->sole()->items->pluck( 'order_item_id' )->all() )->toBe( [ $this->item->id ] );
 } );
 
+it( 'drops lines keyed by a look-alike of an item id, so they cannot skip validation and restock', function ( string $suffix ): void {
+    $stock = InventoryItem::factory()->create( [ 'stockable_type' => $this->product->getMorphClass(), 'stockable_id' => $this->product->id, 'quantity_on_hand' => 4 ] );
+
+    postRefund( $this->order, [
+        'mode'           => 'items',
+        'lines'          => [ '0' . $this->item->id . $suffix => [ 'quantity' => 100_000, 'amount' => 1, 'restock' => true ] ],
+        'expected_total' => 1,
+    ] )->assertSessionHasErrors( 'lines' );
+
+    expect( Refund::query()->count() )->toBe( 0 )
+        ->and( $stock->fresh()->quantity_on_hand )->toBe( 4 );
+} )->with( [ 'leading zero' => '', 'trailing space' => ' ', 'trailing letters' => 'abc' ] );
+
 it( 'opens the refund dialog from ?action=refund only when a refund can be made', function (): void {
     expect( refundsPanel( $this->order, [ 'action' => 'refund' ] )['open'] )->toBeTrue()
         ->and( refundsPanel( $this->order )['open'] )->toBeFalse();

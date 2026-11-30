@@ -51,9 +51,15 @@ use Throwable;
  * {@see OrderPanelRegistry}.
  *
  * After a write the page reloads the props in {@see self::RELOAD} (a
- * redirect back reloads them all). `version` changes whenever the order
- * does, so an order broadcast reloads only `version` and the page shows the
- * "changed elsewhere" banner when it moved.
+ * redirect back reloads them all). The list includes the shared
+ * `ecommerceAdmin` prop, so the write's toast and the fresh nav badges come
+ * back with a partial reload. `version` changes whenever the order does, so
+ * an order broadcast reloads only `version` and the page shows the "changed
+ * elsewhere" banner when it moved.
+ *
+ * The timeline keeps the filter and length the user chose across reloads:
+ * they are read from the `timeline_filter` and `timeline_limit` query
+ * parameters, which the page keeps in its URL.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -69,7 +75,7 @@ final class OrderPresenter
      *
      * @var array<int, string>
      */
-    public const RELOAD = [ 'order', 'version', 'boards', 'statusPanel', 'panels', 'notes', 'timeline' ];
+    public const RELOAD = [ 'order', 'version', 'boards', 'statusPanel', 'panels', 'notes', 'timeline', 'ecommerceAdmin' ];
 
     /**
      * The broadcasts that change orders.
@@ -143,7 +149,7 @@ final class OrderPresenter
                 'side' => app( OrderPanelRegistry::class )->present( 'side', $this->order, $user ),
             ],
             'notes'       => fn (): array => NotesPresenter::present( $this->order, $user ),
-            'timeline'    => fn (): array => ( new TimelinePresenter() )->present( $this->order ),
+            'timeline'    => fn (): array => self::timeline( $this->order ),
             'reload'      => self::RELOAD,
             'broadcasts'  => AdminBroadcasts::enabled( $user )
                 ? array_map(
@@ -235,6 +241,29 @@ final class OrderPresenter
             'options'     => $options,
             'storeUrl'    => $canMove ? AdminRoutes::url( 'orders.boards.store', [ 'order' => $order->getKey() ] ) : null,
         ];
+    }
+
+    /**
+     * The order's timeline, with the filter and length from the query string
+     * (`timeline_filter`, `timeline_limit`), so a reload after a write keeps
+     * what the user was looking at.
+     *
+     * @since 1.0.0
+     *
+     * @param  Order  $order  The order.
+     *
+     * @return array<string, mixed>
+     */
+    public static function timeline( Order $order ): array
+    {
+        $filter = request()->query( 'timeline_filter' );
+        $limit  = request()->query( 'timeline_limit' );
+
+        return ( new TimelinePresenter() )->present(
+            $order,
+            is_string( $filter ) ? $filter : 'all',
+            is_numeric( $limit ) ? (int) $limit : TimelinePresenter::PAGE_SIZE,
+        );
     }
 
     /**

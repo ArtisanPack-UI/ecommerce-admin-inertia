@@ -222,6 +222,17 @@ final class Refunds
         $money           = static fn ( int $amount ): string => MoneyFormatter::format( $amount, (string) $order->currency );
         $mode            = $input['mode'] ?? null;
 
+        // Only lines keyed by an item id exactly as written (`1`, not `01` or
+        // `1 `) are kept: the rules below are per id, so a look-alike key
+        // would otherwise skip them and still cast to a real item.
+        if ( isset( $input['lines'] ) && is_array( $input['lines'] ) ) {
+            $input['lines'] = array_filter(
+                $input['lines'],
+                static fn ( mixed $line, int|string $id ): bool => (string) (int) $id === (string) $id && $items->has( (int) $id ),
+                ARRAY_FILTER_USE_BOTH,
+            );
+        }
+
         $rules = [
             'mode'   => [ 'required', Rule::in( self::MODES ) ],
             'reason' => [ 'nullable', 'string', 'max:255' ],

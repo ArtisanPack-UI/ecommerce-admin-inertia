@@ -295,7 +295,7 @@ it( 'sends a version that changes with the order, and reloads it on order broadc
     $props = orderPage( $order );
 
     expect( $props['version'] )->not->toBe( '' )
-        ->and( $props['reload'] )->toContain( 'order', 'panels', 'statusPanel', 'timeline', 'notes' )
+        ->and( $props['reload'] )->toContain( 'order', 'panels', 'statusPanel', 'timeline', 'notes', 'ecommerceAdmin' )
         ->and( array_column( $props['broadcasts'], 'event' ) )->toBe( [ 'orderStatusChanged', 'paymentSucceeded' ] )
         ->and( $props['broadcasts'][0]['only'] )->toBe( [ 'version' ] );
 
@@ -310,4 +310,19 @@ it( 'includes the order\'s notes and timeline', function (): void {
 
     expect( $props['notes']['subject']['type'] )->toBe( 'order' )
         ->and( $props['timeline'] )->toHaveKey( 'entries' );
+} );
+
+it( 'keeps the timeline\'s filter and length from the query string across reloads', function (): void {
+    $order = Order::factory()->create();
+
+    $default = orderPage( $order )['timeline'];
+    $chosen  = orderPage( $order, [ 'timeline_filter' => 'notes', 'timeline_limit' => 40 ] )['timeline'];
+    $junk    = orderPage( $order, [ 'timeline_filter' => 'bogus', 'timeline_limit' => 'x' ] )['timeline'];
+
+    expect( $default['filter'] )->toBe( 'all' )
+        ->and( $default['limit'] )->toBe( 20 )
+        ->and( $chosen['filter'] )->toBe( 'notes' )
+        ->and( $chosen['limit'] )->toBe( 40 )
+        ->and( $junk['filter'] )->toBe( 'all' )
+        ->and( $junk['limit'] )->toBe( 20 );
 } );

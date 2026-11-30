@@ -284,7 +284,7 @@ final class OrderEdits
      */
     public static function editHash( Order $order, array $edit ): string
     {
-        return hash_hmac( 'sha256', $order->getKey() . '|' . json_encode( $edit ), (string) config( 'app.key' ) );
+        return hash_hmac( 'sha256', $order->getKey() . '|' . json_encode( $edit ), 'ecommerce-admin-order-edit-preview|' . config( 'app.key' ) );
     }
 
     /**
