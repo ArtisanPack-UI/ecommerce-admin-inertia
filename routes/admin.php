@@ -22,11 +22,15 @@ declare( strict_types=1 );
 
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\DashboardController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PickerController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TimelineController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
 use ArtisanPackUI\EcommerceAdminInertia\Support\AdminRoutes;
+use ArtisanPackUI\EcommerceAdminInertia\Support\Subjects;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix( AdminRoutes::pathPrefix() )
@@ -46,4 +50,15 @@ Route::prefix( AdminRoutes::pathPrefix() )
 
         // The sidebar navigation with fresh badge counts (JSON).
         Route::get( 'nav', [ NavigationController::class, 'index' ] )->name( 'nav' );
+
+        // Entity pickers search as the user types (JSON).
+        Route::get( 'pickers/{type}', [ PickerController::class, 'search' ] )->where( 'type', '[A-Za-z0-9_-]+' )->name( 'pickers.search' );
+
+        // Notes on an order or customer, and any subject's timeline (JSON).
+        Route::post( 'notes/{subjectType}/{subject}', [ NotesController::class, 'store' ] )
+            ->where( 'subjectType', 'order|customer' )->whereNumber( 'subject' )->name( 'notes.store' );
+        Route::delete( 'notes/{subjectType}/{subject}/{note}', [ NotesController::class, 'destroy' ] )
+            ->where( 'subjectType', 'order|customer' )->whereNumber( [ 'subject', 'note' ] )->name( 'notes.destroy' );
+        Route::get( 'timeline/{subjectType}/{subject}', [ TimelineController::class, 'index' ] )
+            ->where( 'subjectType', Subjects::PATTERN )->whereNumber( 'subject' )->name( 'timeline.index' );
     } );

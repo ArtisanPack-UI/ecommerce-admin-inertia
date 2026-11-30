@@ -20,7 +20,15 @@ use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CategoryPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CustomerPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\ProductPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\TagPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\VariantPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\ConfigFormRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\PickerSourceRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
+use ArtisanPackUI\EcommerceAdminInertia\Support\ConfigSchemas;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -90,7 +98,8 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
     public const LANG_NAMESPACE = 'ecommerce-admin';
 
     /**
-     * Registers the package configuration and the translations.
+     * Registers the package configuration, the picker sources and config-form
+     * schemas, and the translations.
      *
      * @since 1.0.0
      *
@@ -102,6 +111,26 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
             __DIR__ . '/../config/artisanpack/ecommerce-admin-inertia.php',
             self::CONFIG_KEY,
         );
+
+        $this->app->singleton( PickerSourceRegistry::class, static function (): PickerSourceRegistry {
+            $registry = new PickerSourceRegistry();
+
+            $registry->register( 'product', new ProductPickerSource() );
+            $registry->register( 'variant', new VariantPickerSource() );
+            $registry->register( 'customer', new CustomerPickerSource() );
+            $registry->register( 'category', new CategoryPickerSource() );
+            $registry->register( 'tag', new TagPickerSource() );
+
+            return $registry;
+        } );
+
+        $this->app->singleton( ConfigFormRegistry::class, static function (): ConfigFormRegistry {
+            $registry = new ConfigFormRegistry();
+
+            ConfigSchemas::register( $registry );
+
+            return $registry;
+        } );
 
         $this->registerTranslations();
     }

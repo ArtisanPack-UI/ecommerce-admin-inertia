@@ -116,6 +116,8 @@ export interface EcommerceAdminRegistries<TComponent> {
   settingsTabs: ClientRegistry<TComponent>;
   /** Dashboard widgets, keyed by the `component` the server names (spec §8.2). */
   dashboardWidgets: ClientRegistry<TComponent>;
+  /** Resource table cells, keyed by a column's `component` (spec §5.1). */
+  tableCells: ClientRegistry<TComponent>;
 }
 
 /**
@@ -238,5 +240,6 @@ export function createRegistries<TComponent>(): EcommerceAdminRegistries<TCompon
     productTypePanels: createClientRegistry<TComponent>(),
     settingsTabs: createClientRegistry<TComponent>(),
     dashboardWidgets: createClientRegistry<TComponent>(),
+    tableCells: createClientRegistry<TComponent>(),
   };
 }
