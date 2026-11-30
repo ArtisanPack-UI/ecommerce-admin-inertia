@@ -250,6 +250,42 @@ final class Pages
     public const KANBAN_BOARDS_EDIT = self::PREFIX . 'KanbanBoards/Edit';
 
     /**
+     * The notification templates list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOTIFICATIONS_INDEX = self::PREFIX . 'Notifications/Index';
+
+    /**
+     * The notification template editor.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOTIFICATIONS_EDIT = self::PREFIX . 'Notifications/Edit';
+
+    /**
+     * The webhook subscriptions list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const WEBHOOKS_INDEX = self::PREFIX . 'Webhooks/Index';
+
+    /**
+     * A webhook subscription's page, with its deliveries log.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const WEBHOOKS_SHOW = self::PREFIX . 'Webhooks/Show';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

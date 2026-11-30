@@ -33,6 +33,7 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\KanbanColumnsController
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\LicenseKeysController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NavigationController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\NotificationsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderBoardsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderEditsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderRefundsController;
@@ -56,6 +57,8 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxClassesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxImportController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TimelineController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\WebhookDeliveriesController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\WebhooksController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
@@ -299,5 +302,39 @@ Route::prefix( AdminRoutes::pathPrefix() )
             Route::post( 'automations/{automation}/toggle', [ KanbanAutomationsController::class, 'toggle' ] )->whereNumber( 'automation' )->name( 'automations.toggle' );
             Route::get( 'automations/{automation}/delete', [ KanbanAutomationsController::class, 'deletion' ] )->whereNumber( 'automation' )->name( 'automations.deletion' );
             Route::delete( 'automations/{automation}', [ KanbanAutomationsController::class, 'destroy' ] )->whereNumber( 'automation' )->name( 'automations.destroy' );
+        } );
+
+        // Notifications: the templates list and a template's editor, with its
+        // live preview (JSON), save, on/off, reset, translations and test send.
+        Route::get( 'notifications', [ NotificationsController::class, 'index' ] )->name( 'notifications.index' );
+        Route::get( 'notifications/{template}/edit', [ NotificationsController::class, 'edit' ] )->whereNumber( 'template' )->name( 'notifications.edit' );
+        Route::prefix( 'notifications/{template}' )->whereNumber( 'template' )->name( 'notifications.' )->group( static function (): void {
+            Route::put( '/', [ NotificationsController::class, 'update' ] )->name( 'update' );
+            Route::post( 'preview', [ NotificationsController::class, 'preview' ] )
+                ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'preview' );
+            Route::patch( 'active', [ NotificationsController::class, 'active' ] )->name( 'active' );
+            Route::post( 'reset', [ NotificationsController::class, 'reset' ] )->name( 'reset' );
+            Route::post( 'translations', [ NotificationsController::class, 'storeTranslation' ] )->name( 'translations.store' );
+            Route::post( 'test', [ NotificationsController::class, 'test' ] )->name( 'test' );
+        } );
+
+        // Webhooks: the subscriptions list (with its bulk and export routes)
+        // and a subscription's page with its deliveries log, a delivery's
+        // drawer (JSON) and replay.
+        Route::get( 'webhooks', [ WebhooksController::class, 'index' ] )->name( 'webhooks.index' );
+        ResourceTableRoutes::register( 'webhooks', WebhooksController::class );
+        Route::post( 'webhooks', [ WebhooksController::class, 'store' ] )->name( 'webhooks.store' );
+        Route::get( 'webhooks/{subscription}', [ WebhooksController::class, 'show' ] )->whereNumber( 'subscription' )->name( 'webhooks.show' );
+        Route::prefix( 'webhooks/{subscription}' )->whereNumber( 'subscription' )->name( 'webhooks.' )->group( static function (): void {
+            Route::put( '/', [ WebhooksController::class, 'update' ] )->name( 'update' );
+            Route::delete( '/', [ WebhooksController::class, 'destroy' ] )->name( 'destroy' );
+            Route::post( 'rotate', [ WebhooksController::class, 'rotate' ] )->name( 'rotate' );
+            Route::post( 'enable', [ WebhooksController::class, 'enable' ] )->name( 'enable' );
+            Route::post( 'send-missed', [ WebhooksController::class, 'sendMissed' ] )->name( 'send-missed' );
+
+            Route::post( 'deliveries/bulk', [ WebhookDeliveriesController::class, 'bulk' ] )->name( 'deliveries.bulk' );
+            Route::get( 'deliveries/export', [ WebhookDeliveriesController::class, 'export' ] )->name( 'deliveries.export' );
+            Route::get( 'deliveries/{delivery}', [ WebhookDeliveriesController::class, 'show' ] )->whereNumber( 'delivery' )->name( 'deliveries.show' );
+            Route::post( 'deliveries/{delivery}/replay', [ WebhookDeliveriesController::class, 'replay' ] )->whereNumber( 'delivery' )->name( 'deliveries.replay' );
         } );
     } );
