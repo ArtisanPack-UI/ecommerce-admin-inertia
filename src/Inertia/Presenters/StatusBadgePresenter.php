@@ -13,6 +13,7 @@ declare( strict_types=1 );
 
 namespace ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters;
 
+use ArtisanPackUI\Ecommerce\Models\OrderSubstatus;
 use ArtisanPackUI\EcommerceAdminInertia\Support\StatusPresenter;
 
 /**
@@ -78,6 +79,31 @@ final class StatusBadgePresenter
      *
      * @return bool
      */
+    /**
+     * A sub-status badge: a neutral badge with the merchant's color as its dot.
+     *
+     * @since 1.0.0
+     *
+     * @param  OrderSubstatus|null  $substatus  The sub-status.
+     *
+     * @return array{type: string, value: string, label: string, color: string, hex: string|null, typeLabel: string}|null
+     */
+    public static function substatus( ?OrderSubstatus $substatus ): ?array
+    {
+        if ( null === $substatus ) {
+            return null;
+        }
+
+        return [
+            'type'      => 'substatus',
+            'value'     => (string) $substatus->key,
+            'label'     => (string) $substatus->label,
+            'color'     => 'neutral',
+            'hex'       => self::isHex( $substatus->color ) ? (string) $substatus->color : null,
+            'typeLabel' => StatusPresenter::typeLabel( 'substatus' ),
+        ];
+    }
+
     private static function isHex( mixed $color ): bool
     {
         return is_string( $color ) && 1 === preg_match( '/^#[0-9a-fA-F]{6}$/D', $color );

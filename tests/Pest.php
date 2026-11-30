@@ -113,3 +113,52 @@ if ( ! function_exists( 'fakeAdminRoutes' ) ) {
         Illuminate\Support\Facades\Route::getRoutes()->refreshNameLookups();
     }
 }
+
+if ( ! function_exists( 'queuedToasts' ) ) {
+    /**
+     * The toasts the last request queued for the next page, as JSON.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    function queuedToasts(): string
+    {
+        return (string) json_encode( session( ArtisanPackUI\EcommerceAdminInertia\Support\Toasts::SESSION_KEY, [] ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+    }
+}
+
+if ( ! function_exists( 'pageProps' ) ) {
+    /**
+     * An Inertia response's page props, with every lazy prop resolved.
+     *
+     * @since 1.0.0
+     *
+     * @param  Illuminate\Testing\TestResponse  $response  The response.
+     *
+     * @return array<string, mixed>
+     */
+    function pageProps( Illuminate\Testing\TestResponse $response ): array
+    {
+        $page = $response->viewData( 'page' );
+
+        return (array) json_decode( (string) json_encode( $page['props'] ?? [] ), true );
+    }
+}
+
+if ( ! function_exists( 'orderPage' ) ) {
+    /**
+     * The order page's props, for the signed-in user.
+     *
+     * @since 1.0.0
+     *
+     * @param  ArtisanPackUI\Ecommerce\Models\Order  $order  The order.
+     * @param  array<string, mixed>                  $query  Query parameters.
+     *
+     * @return array<string, mixed>
+     */
+    function orderPage( ArtisanPackUI\Ecommerce\Models\Order $order, array $query = [] ): array
+    {
+        return pageProps( test()->get( route( 'artisanpack.ecommerce.admin.orders.show', [ 'order' => $order->id ] + $query ) )->assertOk() );
+    }
+}

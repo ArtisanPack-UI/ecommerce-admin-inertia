@@ -50,6 +50,33 @@ final class Pages
     public const DASHBOARD = self::PREFIX . 'Dashboard';
 
     /**
+     * The orders list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ORDERS_INDEX = self::PREFIX . 'Orders/Index';
+
+    /**
+     * An order's detail page.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ORDERS_SHOW = self::PREFIX . 'Orders/Show';
+
+    /**
+     * The order statuses (sub-statuses) manager.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ORDER_STATUSES_INDEX = self::PREFIX . 'OrderStatuses/Index';
+
+    /**
      * Whether a page name belongs to the admin.
      *
      * @since 1.0.0

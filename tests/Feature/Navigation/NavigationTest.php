@@ -152,9 +152,7 @@ it( 'marks the active entry of the page the nav route is asked about', function 
 } );
 
 it( 'treats a detail page as its section\'s index entry', function (): void {
-    fakeAdminRoutes( [ 'orders.show' ] );
-
-    expect( NavigationPresenter::activeKey( route( 'artisanpack.ecommerce.admin.orders.show', [ 'report' => 5 ] ) ) )->toBe( 'orders' );
+    expect( NavigationPresenter::activeKey( route( 'artisanpack.ecommerce.admin.orders.show', [ 'order' => 5 ] ) ) )->toBe( 'orders' );
 } );
 
 it( 'refuses the nav route to a user who can open no admin screen', function (): void {
