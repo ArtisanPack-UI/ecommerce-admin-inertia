@@ -76,7 +76,42 @@ final class Pages
      */
     public const ORDER_STATUSES_INDEX = self::PREFIX . 'OrderStatuses/Index';
 
-    // Shipping and tax (#10).
+    /**
+     * The customers list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CUSTOMERS_INDEX = self::PREFIX . 'Customers/Index';
+
+    /**
+     * A customer's detail page.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CUSTOMERS_SHOW = self::PREFIX . 'Customers/Show';
+
+    /**
+     * The promotions list.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PROMOTIONS_INDEX = self::PREFIX . 'Promotions/Index';
+
+    /**
+     * The promotion form (create and edit, with the coupons, usage and
+     * activity tabs).
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PROMOTIONS_FORM = self::PREFIX . 'Promotions/Form';
 
     /**
      * The shipping zones and methods screen.
@@ -95,24 +130,6 @@ final class Pages
      * @var string
      */
     public const TAX_INDEX = self::PREFIX . 'Tax/Index';
-
-    /**
-     * The customers list.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const CUSTOMERS_INDEX = self::PREFIX . 'Customers/Index';
-
-    /**
-     * A customer's detail page.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const CUSTOMERS_SHOW = self::PREFIX . 'Customers/Show';
 
     /**
      * Whether a page name belongs to the admin.

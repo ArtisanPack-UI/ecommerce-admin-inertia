@@ -36,6 +36,9 @@ use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\OrderStatusesController
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PickerController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\ShippingMethodsController;
+
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionCouponsController;
+use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\PromotionsController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\SpotlightController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxClassesController;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Controllers\TaxController;
@@ -159,4 +162,23 @@ Route::prefix( AdminRoutes::pathPrefix() )
             ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'tax.import.check' );
         Route::post( 'tax/import', [ TaxImportController::class, 'store' ] )->name( 'tax.import.store' );
         Route::get( 'tax/import/sample', [ TaxImportController::class, 'sample' ] )->name( 'tax.import.sample' );
+
+        // Promotions (#9): the list (with its bulk and export routes), the
+        // form, the rule summary preview (JSON) and a promotion's coupon codes.
+        Route::get( 'promotions', [ PromotionsController::class, 'index' ] )->name( 'promotions.index' );
+        ResourceTableRoutes::register( 'promotions', PromotionsController::class );
+        Route::get( 'promotions/create', [ PromotionsController::class, 'create' ] )->name( 'promotions.create' );
+        Route::post( 'promotions', [ PromotionsController::class, 'store' ] )->name( 'promotions.store' );
+        Route::post( 'promotions/rules/summary', [ PromotionsController::class, 'summary' ] )
+            ->defaults( ThrottleAdminMutations::READ_DEFAULT, true )->name( 'promotions.rules.summary' );
+        Route::get( 'promotions/{promotion}/edit', [ PromotionsController::class, 'edit' ] )->whereNumber( 'promotion' )->name( 'promotions.edit' );
+        Route::put( 'promotions/{promotion}', [ PromotionsController::class, 'update' ] )->whereNumber( 'promotion' )->name( 'promotions.update' );
+
+        Route::prefix( 'promotions/{promotion}/coupons' )->whereNumber( 'promotion' )->name( 'promotions.coupons.' )->group( static function (): void {
+            Route::post( '/', [ PromotionCouponsController::class, 'store' ] )->name( 'store' );
+            Route::post( 'generate', [ PromotionCouponsController::class, 'generate' ] )->name( 'generate' );
+            Route::get( 'export', [ PromotionCouponsController::class, 'export' ] )->name( 'export' );
+            Route::patch( '{coupon}', [ PromotionCouponsController::class, 'update' ] )->whereNumber( 'coupon' )->name( 'update' );
+            Route::delete( '{coupon}', [ PromotionCouponsController::class, 'destroy' ] )->whereNumber( 'coupon' )->name( 'destroy' );
+        } );
     } );

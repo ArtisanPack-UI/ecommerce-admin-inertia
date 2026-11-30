@@ -16,3 +16,4 @@ export type * from './customers';
 // Shipping and tax (#10).
 export type * from './shipping';
 export type * from './tax';
+export type * from './promotions';
