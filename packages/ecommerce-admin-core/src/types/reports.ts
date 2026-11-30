@@ -68,6 +68,10 @@ export interface ReportQuery {
   preset?: ReportPreset;
   from?: string;
   to?: string;
+  /**
+   * Left out for the preset's default (monthly for a year preset, daily
+   * otherwise); a year preset sends `day` to stay daily.
+   */
   interval?: string;
   compare?: 1;
   metric?: string;
@@ -301,7 +305,10 @@ export interface ReportProps {
   /** The query each preset goes to from the current options. */
   presetQueries: Record<ReportPreset, ReportQuery>;
   controls: ReportControls;
-  /** The CSV download, or null while the range is invalid. */
+  /**
+   * The CSV download, or null while the range is invalid. A ranged report's
+   * link carries the dates on screen as a custom range.
+   */
   exportUrl: string | null;
   invalid: ReportInvalid | null;
   /** What the live region reads after the report updates, or null. */

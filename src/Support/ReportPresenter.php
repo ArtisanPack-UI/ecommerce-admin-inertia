@@ -248,21 +248,23 @@ final class ReportPresenter
                 $label    = self::salesMetricLabels()[ $metric ];
                 $series   = (array) ( $result['series'] ?? [] );
                 $value    = static fn ( array $bucket ): int|float => $money ? $major( (int) $bucket[ $metric ] ) : (int) $bucket[ $metric ];
+                $words    = [
+                    'metric'   => $label,
+                    'interval' => self::intervalLabel( (string) ( $result['range']['interval'] ?? 'day' ) ),
+                    'from'     => (string) ( $result['range']['from'] ?? '' ),
+                    'to'       => (string) ( $result['range']['to'] ?? '' ),
+                ];
                 $chart    = [
                     'type'       => 'area',
                     'title'      => $label,
                     'categories' => array_map( static fn ( array $bucket ): string => self::periodLabel( (string) $bucket['period'], (string) ( $result['range']['interval'] ?? 'day' ) ), $series ),
                     'series'     => [ [ 'name' => __( ':metric, this period', [ 'metric' => $label ] ), 'data' => array_map( $value, $series ) ] ],
                     'money'      => $money,
-                    'summary'    => __( ':metric by :interval from :from to :to. The table below lists every value.', [
-                        'metric'   => $label,
-                        'interval' => self::intervalLabel( (string) ( $result['range']['interval'] ?? 'day' ) ),
-                        'from'     => (string) ( $result['range']['from'] ?? '' ),
-                        'to'       => (string) ( $result['range']['to'] ?? '' ),
-                    ] ),
+                    'summary'    => __( ':metric by :interval from :from to :to. The table below lists every value.', $words ),
                 ];
 
                 if ( isset( $result['previous']['series'] ) ) {
+                    $chart['summary']  = __( ':metric by :interval from :from to :to, with the previous period. The table below lists this period\'s values.', $words );
                     $chart['series'][] = [
                         'name' => __( ':metric, previous period', [ 'metric' => $label ] ),
                         'data' => array_map( $value, array_slice( (array) $result['previous']['series'], 0, count( $series ) ) ),
@@ -299,7 +301,11 @@ final class ReportPresenter
                 ];
 
             case 'inventory':
-                $rows = array_slice( array_values( array_filter( (array) ( $result['rows'] ?? [] ), static fn ( array $row ): bool => null !== $row['stock_value'] ) ), 0, 10 );
+                $rows = array_values( array_filter( (array) ( $result['rows'] ?? [] ), static fn ( array $row ): bool => null !== $row['stock_value'] ) );
+
+                usort( $rows, static fn ( array $a, array $b ): int => (int) $b['stock_value'] <=> (int) $a['stock_value'] );
+
+                $rows = array_slice( $rows, 0, 10 );
 
                 return [] === $rows ? null : [
                     'type'       => 'bar',
@@ -532,8 +538,10 @@ final class ReportPresenter
      */
     private static function localizePlot( array $geometry, array $chart, string $prefix, string $suffix, int $precision ): array
     {
-        $locale = app()->getLocale();
-        $format = static fn ( float $value ): string => ( $value < 0 ? '-' : '' ) . $prefix . Number::format( abs( $value ), maxPrecision: $precision, locale: $locale ) . $suffix;
+        $locale    = app()->getLocale();
+        $formatAt  = static fn ( float $value, int $places ): string => ( $value < 0 ? '-' : '' ) . $prefix . Number::format( abs( $value ), maxPrecision: $places, locale: $locale ) . $suffix;
+        $format    = static fn ( float $value ): string => $formatAt( $value, $precision );
+        $tickValue = [];
 
         foreach ( $geometry['ticks'] ?? [] as $index => $tick ) {
             $label    = (string) $tick['label'];
@@ -543,8 +551,14 @@ final class ReportPresenter
             $number   = str_replace( ',', '', $digits );
 
             if ( is_numeric( $number ) ) {
-                $geometry['ticks'][ $index ]['label'] = $format( ( $negative ? -1 : 1 ) * (float) $number );
+                $tickValue[ $index ] = ( $negative ? -1 : 1 ) * (float) $number;
             }
+        }
+
+        $places = self::tickPrecision( $tickValue, $formatAt, $precision );
+
+        foreach ( $tickValue as $index => $number ) {
+            $geometry['ticks'][ $index ]['label'] = $formatAt( $number, $places );
         }
 
         $series = array_values( $chart['series'] );
@@ -571,6 +585,42 @@ final class ReportPresenter
         }
 
         return $geometry;
+    }
+
+    /**
+     * The fewest decimal places, from the currency's own, that keep every
+     * pair of adjacent unequal ticks apart once formatted (a one-cent plot's
+     * `0.002` and `0.004` would otherwise both read `$0`). Capped at six.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<int, float>              $ticks      Tick values, in axis order.
+     * @param  callable(float, int): string   $formatAt   Formats a value at a precision.
+     * @param  int                            $precision  The currency's decimal places.
+     *
+     * @return int
+     */
+    private static function tickPrecision( array $ticks, callable $formatAt, int $precision ): int
+    {
+        $values = array_values( $ticks );
+
+        for ( $places = $precision; $places < 6; $places++ ) {
+            $collides = false;
+
+            for ( $index = 1, $count = count( $values ); $index < $count; $index++ ) {
+                if ( $values[ $index ] !== $values[ $index - 1 ] && $formatAt( $values[ $index ], $places ) === $formatAt( $values[ $index - 1 ], $places ) ) {
+                    $collides = true;
+
+                    break;
+                }
+            }
+
+            if ( ! $collides ) {
+                return $places;
+            }
+        }
+
+        return 6;
     }
 
     /**

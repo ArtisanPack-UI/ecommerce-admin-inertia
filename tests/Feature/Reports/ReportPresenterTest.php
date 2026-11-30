@@ -87,6 +87,20 @@ it( 'writes chart numbers in the app locale', function (): void {
         ->and( array_column( $plot['ticks'], 'label' ) )->toContain( '10.000' );
 } );
 
+it( 'keeps adjacent y-axis labels apart on a tiny money range', function (): void {
+    $plot = ReportPresenter::plot( [
+        'type'       => 'area',
+        'categories' => [ 'Mar 1', 'Mar 2' ],
+        'series'     => [ [ 'name' => 'Net revenue', 'data' => [ 0, 0.01 ] ] ],
+        'money'      => true,
+    ], 'USD' );
+
+    $labels = array_column( $plot['ticks'], 'label' );
+
+    expect( $labels )->toBe( array_values( array_unique( $labels ) ) )
+        ->and( $labels[0] )->toBe( '$0' );
+} );
+
 it( 'keeps the full precision of three-decimal currencies in chart values', function (): void {
     $plot = ReportPresenter::plot( [
         'type'       => 'area',

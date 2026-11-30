@@ -151,7 +151,7 @@ final class ReportsPresenter
             'preset'   => '' === $preset ? self::DEFAULT_PRESET : $preset,
             'from'     => $string( 'from' ),
             'to'       => $string( 'to' ),
-            'interval' => '' === $string( 'interval' ) ? 'day' : $string( 'interval' ),
+            'interval' => $string( 'interval' ),
             'compare'  => $request->boolean( 'compare' ),
             'metric'   => '' === $string( 'metric' ) ? 'net' : $string( 'metric' ),
             'sort'     => $string( 'sort' ),
@@ -161,7 +161,9 @@ final class ReportsPresenter
 
     /**
      * Fills the dates from a preset, as Livewire's mount does: an unknown
-     * preset is the default, and a year preset makes a daily interval monthly.
+     * preset is the default, and a missing interval is the preset's default
+     * (monthly for a year preset, daily otherwise). An interval the query
+     * names is kept, so a daily year report stays daily.
      *
      * @since 1.0.0
      *
@@ -179,15 +181,29 @@ final class ReportsPresenter
             $options['metric'] = 'net';
         }
 
+        if ( '' === $options['interval'] ) {
+            $options['interval'] = self::isYearPreset( $options['preset'] ) ? 'month' : 'day';
+        }
+
         if ( 'custom' !== $options['preset'] ) {
             [ $options['from'], $options['to'] ] = self::presetRange( $options['preset'] );
-
-            if ( in_array( $options['preset'], [ 'this-year', 'last-year' ], true ) && 'day' === $options['interval'] ) {
-                $options['interval'] = 'month';
-            }
         }
 
         return $options;
+    }
+
+    /**
+     * Whether a preset covers a year, whose default interval is monthly.
+     *
+     * @since 1.0.0
+     *
+     * @param  string  $preset  Preset key.
+     *
+     * @return bool
+     */
+    public static function isYearPreset( string $preset ): bool
+    {
+        return in_array( $preset, [ 'this-year', 'last-year' ], true );
     }
 
     /**
@@ -301,8 +317,8 @@ final class ReportsPresenter
             'ranged'        => $ranged,
             'tabs'          => $this->tabs(),
             'options'       => $this->options,
-            'query'         => $query,
-            'presetQueries' => $this->presetQueries(),
+            'query'         => (object) $query,
+            'presetQueries' => array_map( static fn ( array $preset ): object => (object) $preset, $this->presetQueries() ),
             'controls'      => [
                 'presets'   => self::controlOptions( self::presetLabels() ),
                 'intervals' => self::controlOptions( [ 'day' => __( 'Day' ), 'week' => __( 'Week' ), 'month' => __( 'Month' ) ] ),
@@ -310,7 +326,7 @@ final class ReportsPresenter
                 'sorts'     => $this->sortOptions(),
                 'limits'    => $this->limitOptions(),
             ],
-            'exportUrl'     => null === $result ? null : AdminRoutes::url( 'reports.export', [ 'report' => $this->report, ...$query ] ),
+            'exportUrl'     => null === $result ? null : AdminRoutes::url( 'reports.export', [ 'report' => $this->report, ...$this->exportQuery( $ranged ) ] ),
             'invalid'       => null === $result ? [
                 'title'       => $messages[0] ?? __( 'This report could not be run.' ),
                 'description' => count( $messages ) > 1 ? implode( ' ', array_slice( $messages, 1 ) ) : null,
@@ -366,7 +382,8 @@ final class ReportsPresenter
     /**
      * Runs the report once, or records why it cannot.
      *
-     * Unknown sort or limit values are dropped, as Livewire resets them.
+     * An unknown sort or limit value is dropped on its own; a valid one is
+     * kept.
      *
      * @since 1.0.0
      *
@@ -417,10 +434,19 @@ final class ReportsPresenter
         $options = Validator::make( $given, $report->optionRules() );
 
         if ( $options->fails() ) {
-            $this->options['sort']  = '';
-            $this->options['limit'] = 0;
+            foreach ( array_keys( $options->failed() ) as $field ) {
+                unset( $given[ $field ] );
+                $this->options[ $field ] = 'limit' === $field ? 0 : '';
+            }
 
-            return $this->result = app( ReportRunner::class )->run( $this->report, $range );
+            $options = Validator::make( $given, $report->optionRules() );
+
+            if ( $options->fails() ) {
+                $this->options['sort']  = '';
+                $this->options['limit'] = 0;
+
+                return $this->result = app( ReportRunner::class )->run( $this->report, $range );
+            }
         }
 
         return $this->result = app( ReportRunner::class )->run( $this->report, $range, array_intersect_key( $options->validated(), $report->optionRules() ) );
@@ -429,6 +455,7 @@ final class ReportsPresenter
     /**
      * The query string of the current options, without the defaults.
      * Dates are only sent for a custom range; a preset fills its own.
+     * A year preset names a daily interval, since monthly is its default.
      *
      * @since 1.0.0
      *
@@ -444,12 +471,28 @@ final class ReportsPresenter
             'preset'   => self::DEFAULT_PRESET === $options['preset'] ? null : $options['preset'],
             'from'     => 'custom' === $options['preset'] && '' !== $options['from'] ? $options['from'] : null,
             'to'       => 'custom' === $options['preset'] && '' !== $options['to'] ? $options['to'] : null,
-            'interval' => 'day' === $options['interval'] ? null : $options['interval'],
+            'interval' => 'day' === $options['interval'] && ! self::isYearPreset( $options['preset'] ) ? null : $options['interval'],
             'compare'  => $options['compare'] ? 1 : null,
             'metric'   => 'net' === $options['metric'] ? null : $options['metric'],
             'sort'     => '' === $options['sort'] ? null : $options['sort'],
             'limit'    => 0 === $options['limit'] ? null : $options['limit'],
         ], static fn ( mixed $value ): bool => null !== $value );
+    }
+
+    /**
+     * The export link's query: a ranged report's preset is replaced by the
+     * dates on screen, so a CSV taken after midnight (or after the month
+     * turns) still matches the table it was taken from.
+     *
+     * @since 1.0.0
+     *
+     * @param  bool  $ranged  Whether the report takes a date range.
+     *
+     * @return array<string, int|string>
+     */
+    private function exportQuery( bool $ranged ): array
+    {
+        return $ranged ? $this->query( [ ...$this->options, 'preset' => 'custom' ] ) : $this->query();
     }
 
     /**
@@ -472,7 +515,7 @@ final class ReportsPresenter
             if ( 'custom' !== $preset ) {
                 [ $options['from'], $options['to'] ] = self::presetRange( $preset );
 
-                if ( in_array( $preset, [ 'this-year', 'last-year' ], true ) && 'day' === $options['interval'] ) {
+                if ( self::isYearPreset( $preset ) && 'day' === $options['interval'] ) {
                     $options['interval'] = 'month';
                 } elseif ( 'month' === $options['interval'] && CarbonImmutable::parse( $options['from'] )->diffInDays( CarbonImmutable::parse( $options['to'] ) ) < self::SHORT_RANGE_DAYS ) {
                     $options['interval'] = 'day';

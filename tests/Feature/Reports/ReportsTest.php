@@ -93,7 +93,7 @@ it( 'shows sales for the last 30 days with KPIs, a chart, and a table', function
         ->and( $props['table']['totals'][0] )->toBe( 'Total' )
         ->and( collect( $props['tabs'] )->firstWhere( 'current', true )['key'] )->toBe( 'sales' )
         ->and( collect( $props['tabs'] )->pluck( 'key' ) )->not->toContain( 'summary' )
-        ->and( $props['exportUrl'] )->toBe( route( 'artisanpack.ecommerce.admin.reports.export', [ 'report' => 'sales' ] ) )
+        ->and( $props['exportUrl'] )->toBe( route( 'artisanpack.ecommerce.admin.reports.export', [ 'report' => 'sales', 'preset' => 'custom', 'from' => '2026-02-14', 'to' => '2026-03-15' ] ) )
         ->and( $props['invalid'] )->toBeNull()
         ->and( $props['announcement'] )->toBe( 'Sales over time updated: 2026-02-14 to 2026-03-15.' );
 } );
@@ -173,6 +173,7 @@ it( 'compares with the previous period in words', function (): void {
         ->and( $net['icon'] )->toBe( 'arrow-up-right' )
         ->and( $props['chart']['legend'] )->toBe( [ [ 'label' => 'This period', 'series' => 1 ], [ 'label' => 'Previous period', 'series' => 2 ] ] )
         ->and( collect( $props['chart']['plot']['lines'] )->pluck( 'series' )->all() )->toBe( [ 1, 2 ] )
+        ->and( $props['chart']['summary'] )->toBe( 'Net sales by day from 2026-02-14 to 2026-03-15, with the previous period. The table below lists this period\'s values.' )
         ->and( $props['query'] )->toBe( [ 'compare' => 1 ] );
 } );
 
@@ -224,11 +225,59 @@ it( 'lists top products with their variants, sorted and limited', function (): v
         ->and( $sorted['query'] )->toBe( [ 'sort' => 'units', 'limit' => 10 ] );
 } );
 
-it( 'drops an unknown sort or limit', function (): void {
-    $props = reportProps( 'top-products', [ 'sort' => 'nope', 'limit' => 7 ] );
+it( 'drops an unknown sort or limit and keeps the valid one', function (): void {
+    $sort = reportProps( 'top-products', [ 'sort' => 'nope', 'limit' => 7 ] );
 
-    expect( $props['options'] )->toMatchArray( [ 'sort' => '', 'limit' => 0 ] )
-        ->and( $props['query'] )->toBe( [] );
+    expect( $sort['options'] )->toMatchArray( [ 'sort' => '', 'limit' => 7 ] )
+        ->and( $sort['query'] )->toBe( [ 'limit' => 7 ] );
+
+    $limit = reportProps( 'top-products', [ 'sort' => 'units', 'limit' => 500 ] );
+
+    expect( $limit['options'] )->toMatchArray( [ 'sort' => 'units', 'limit' => 0 ] )
+        ->and( $limit['query'] )->toBe( [ 'sort' => 'units' ] );
+
+    $both = reportProps( 'top-products', [ 'sort' => 'nope', 'limit' => 500 ] );
+
+    expect( $both['options'] )->toMatchArray( [ 'sort' => '', 'limit' => 0 ] )
+        ->and( $both['query'] )->toBe( [] );
+} );
+
+it( 'keeps a daily interval chosen on a year preset', function (): void {
+    $props = reportProps( 'sales', [ 'preset' => 'last-year', 'interval' => 'day' ] );
+
+    expect( $props['options']['interval'] )->toBe( 'day' )
+        ->and( $props['query'] )->toBe( [ 'preset' => 'last-year', 'interval' => 'day' ] )
+        ->and( $props['exportUrl'] )->toBe( route( 'artisanpack.ecommerce.admin.reports.export', [ 'report' => 'sales', 'preset' => 'custom', 'from' => '2025-01-01', 'to' => '2025-12-31' ] ) )
+        ->and( reportProps( 'sales', [ 'preset' => 'last-year' ] )['exportUrl'] )->toContain( 'interval=month' )
+        ->and( reportProps( 'sales', [ 'preset' => 'last-year' ] )['options']['interval'] )->toBe( 'month' );
+} );
+
+it( 'sends empty queries as JSON objects', function (): void {
+    $page = test()->get( route( 'artisanpack.ecommerce.admin.reports.show', [ 'report' => 'sales' ] ) )->viewData( 'page' );
+
+    expect( json_encode( $page['props']['query'] ) )->toBe( '{}' )
+        ->and( json_encode( $page['props']['presetQueries']['last-30-days'] ) )->toBe( '{}' );
+} );
+
+it( 'exports the dates on screen, not the preset re-run later', function (): void {
+    $url = reportProps( 'sales', [ 'preset' => 'today' ] )['exportUrl'];
+
+    $this->travelTo( Carbon::parse( '2026-03-16 12:00:00', 'UTC' ) );
+
+    $this->get( $url )->assertOk()->assertDownload( 'sales-2026-03-15-to-2026-03-15.csv' );
+} );
+
+it( 'charts the most valuable inventory items whatever the table sort', function (): void {
+    foreach ( [ 'A cheap' => 1, 'B pricey' => 900 ] as $name => $cost ) {
+        $product = Product::factory()->create( [ 'name' => $name ] );
+        InventoryItem::factory()->create( [ 'stockable_type' => $product->getMorphClass(), 'stockable_id' => $product->id, 'quantity_on_hand' => 1, 'quantity_reserved' => 0 ] );
+        ProductPrice::factory()->create( [ 'priceable_type' => $product->getMorphClass(), 'priceable_id' => $product->id, 'currency' => 'USD', 'cost_amount' => $cost ] );
+    }
+
+    $props = reportProps( 'inventory', [ 'sort' => 'name' ] );
+
+    expect( $props['table']['rows'][0]['cells'][0] )->toBe( 'A cheap' )
+        ->and( $props['chart']['bars'][0]['name'] )->toBe( 'B pricey' );
 } );
 
 it( 'shows revenue by category and tax collected', function (): void {

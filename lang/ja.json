@@ -139,6 +139,7 @@
     ":machine, activated :date": ":machine(:dateにアクティベート)",
     ":messages by :channel": ":channel経由の:messages",
     ":metric by :interval from :from to :to. The table below lists every value.": ":fromから:toまでの:interval別の:metric。以下の表にすべての値を示します。",
+    ":metric by :interval from :from to :to, with the previous period. The table below lists this period's values.": ":fromから:toまでの:interval別の:metric(前期間と比較)。以下の表にこの期間の値を示します。",
     ":metric, previous period": ":metric(前期間)",
     ":metric, this period": ":metric(今期間)",
     ":percent off": ":percent引き",

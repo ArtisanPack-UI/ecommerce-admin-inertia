@@ -139,6 +139,7 @@
     ":machine, activated :date": ":machine, ativada em :date",
     ":messages by :channel": ":messages por :channel",
     ":metric by :interval from :from to :to. The table below lists every value.": ":metric por :interval de :from a :to. A tabela abaixo lista todos os valores.",
+    ":metric by :interval from :from to :to, with the previous period. The table below lists this period's values.": ":metric por :interval de :from a :to, com o período anterior. A tabela abaixo lista os valores deste período.",
     ":metric, previous period": ":metric, período anterior",
     ":metric, this period": ":metric, este período",
     ":percent off": ":percent de desconto",
