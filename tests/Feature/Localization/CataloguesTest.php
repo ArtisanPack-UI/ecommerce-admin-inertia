@@ -89,6 +89,14 @@ it( 'preserves placeholders and plural segments in every translation', function 
         expect( trim( $value ) )->not->toBe( '', "{$locale}: {$key}" )
             ->and( adminInertiaPlaceholders( $value ) )->toBe( adminInertiaPlaceholders( $key ), "{$locale}: {$key}" )
             ->and( substr_count( $value, '|' ) )->toBe( adminInertiaExpectedPipes( $locale, $key ), "{$locale}: {$key}" );
+
+        if ( str_contains( $key, '|' ) ) {
+            foreach ( explode( '|', $value ) as $index => $segment ) {
+                $text = (string) preg_replace( '/^\s*(?:\{[^}]*\}|\[[^\]]*\])/', '', $segment );
+
+                expect( trim( $text ) )->not->toBe( '', "{$locale}: {$key} (segment {$index})" );
+            }
+        }
     }
 } )->with( ADMIN_INERTIA_TRANSLATED_LOCALES );
 
