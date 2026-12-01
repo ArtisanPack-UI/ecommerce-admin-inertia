@@ -1,7 +1,7 @@
 ---
 title: FAQ
 menu_order: 95
-meta_description: Short answers about the Inertia ecommerce admin: stacks, versions, access, cms-framework, translations, exports and running beside the Livewire admin.
+meta_description: "Short answers about the Inertia ecommerce admin: stacks, versions, access, cms-framework, translations, exports and running beside the Livewire admin."
 ---
 
 # FAQ

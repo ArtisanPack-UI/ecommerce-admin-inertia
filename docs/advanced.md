@@ -36,8 +36,8 @@ Every admin route runs `admin.middleware` (`web` and `auth` by default) and then
 
 | Class | Alias | Does |
 |---|---|---|
-| `EnsureAdminAccess` | `ecommerce-admin.access` | Lets a user in only when at least one navigation entry is visible to them; anyone else gets a 403 "You do not have access to the store admin." |
-| `ThrottleAdminMutations` | `ecommerce-admin.throttle` | Counts every write (anything but `GET`, `HEAD` and `OPTIONS`) toward the engine's `ecommerce.admin.mutate` limiter, 120 a minute per user by default. |
+| `EnsureAdminAccess` | `ecommerce-admin.access` | Lets a user in only when they hold the permission of at least one navigation entry (`AdminNav::canAccess()`); the entry's route doesn't have to be registered, so the entry needn't be visible. Anyone else gets a 403 "You do not have access to the store admin." |
+| `ThrottleAdminMutations` | `ecommerce-admin.throttle` | Counts every write (anything but `GET`, `HEAD` and `OPTIONS`) toward the engine's `ecommerce.admin.mutate` limiter, 120 a minute per user by default, except routes with the `ecommerceAdminRead` default (below). |
 | `HandleAdminInertiaRequests` | `ecommerce-admin.inertia` | Sets the admin's root view and shares `ecommerceAdmin`. |
 
 Over the limit, an Inertia visit is sent back (`303`, with `Retry-After`) to the page it came from with an error toast that says when to try again; any other request gets a `429` JSON response with `message`, `retry_after` and `Retry-After`. Change the limit by redefining the engine's `ecommerce.admin.mutate` rate limiter. When it isn't defined at all, nothing is throttled.
@@ -74,6 +74,8 @@ Toasts::success( __( 'Order canceled.' ) );
 ```
 
 `run()` returns the write's result, or `null` without running anything when the token is invalid, expired (after 12 hours) or already spent; it queues a warning toast in those cases. When the write throws, the token is released so the user can retry, unless you pass a list of exception classes as `$releaseOn` and the exception isn't one of them. The exception is rethrown either way. Spent tokens are recorded in the engine's `idempotency_records` table.
+
+> **Warning:** The token stops a double submit or a replayed request from running the write twice. It doesn't make a retry after a failed write safe. When a write completes an external effect (a gateway refund, a bought label) and then throws, `run()` releases the token by default and a retry can repeat the effect. Make such writes atomic or idempotent at the provider, or pass `$releaseOn` with only the exceptions that are known to leave nothing behind.
 
 ## Registering routes yourself
 

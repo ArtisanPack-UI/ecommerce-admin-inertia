@@ -8,13 +8,13 @@ meta_description: The engine abilities behind every admin screen and action, the
 
 The admin calls the engine's services in-process, so it doesn't pass through the REST layer's `ecommerce.can` middleware. It enforces the engine's abilities itself, on the server, for every request:
 
-- **Entering the admin.** Every admin route runs `EnsureAdminAccess` (`ecommerce-admin.access`), which lets a user in only when at least one navigation entry is visible to them. That covers the pages and every JSON and form route the pages call.
+- **Entering the admin.** Every admin route runs `EnsureAdminAccess` (`ecommerce-admin.access`), which lets a user in only when they hold the permission of at least one navigation entry (`AdminNav::canAccess()`). The entry's route doesn't have to be registered, so the entry needn't be visible. That covers the pages and every JSON and form route the pages call.
 - **Each screen.** The controller action that renders a page authorizes the screen's ability before it builds any props.
 - **Each action.** Every write, and every JSON read, authorizes again in its controller or form request, because any route can be called directly with a forged request.
 
 What a page shows follows from the same checks: the props carry flags such as `canCreate`, `canUpdate` and `canDelete`, and a page hides or disables what the user may not do. Hiding a button is only a convenience; the route refuses the request either way.
 
-A denial ends in a `403` ("You are not allowed to do that."). A record id that doesn't exist answers `404` to users who may list that kind of record and `403` to everyone else, so ids can't be probed. The default is deny: a screen answers `403` unless a Gate ability, an assigned cms-framework permission, or an ability filter grants access.
+A denial ends in a `403` ("You are not allowed to do that."). A record id that doesn't exist answers `404` only to users who hold the ability the route checks before looking the record up, and `403` to everyone else, so ids can't be probed. For most screens that ability is listing that kind of record (`order.viewAny`, `product.viewAny`, …). Some routes check more first: a review's detail also needs `review.view`, a digital file's edit needs `digitalFile.update`, and a webhook delivery's write actions need `webhookSubscription.update`. The default is deny: a screen answers `403` unless a Gate ability, an assigned cms-framework permission, or an ability filter grants access.
 
 ## How an ability is decided
 
@@ -79,7 +79,7 @@ The permissions come from the engine's ability catalog, which this admin and eco
 Because each ability is now a defined Gate, cms-framework's RBAC `Gate::before` check decides it from the user's roles first. In practice:
 
 - **Roles decide.** A user is granted an ability when one of their roles holds the matching permission, and refused when none does. The `ecommerce.admin` gate is only reached for abilities RBAC doesn't answer.
-- **Your own gates still win.** When you `Gate::define()` an `ecommerce.{resource}.{action}` ability yourself, the engine leaves it alone.
+- **Your own gates don't override roles.** When you `Gate::define()` an `ecommerce.{resource}.{action}` ability yourself, the engine doesn't redefine it, but RBAC's `Gate::before` answers every synced permission first, granting it when a role holds it and refusing it when none does, so your closure never runs for that ability. Use roles and permissions, or an ability filter, to grant or deny it.
 - **Filters run last.** An `ap.ecommerce.abilities.{resource}.{action}` filter can still grant (or deny) an ability after RBAC has answered, which is the way to give a user access without assigning a role.
 
 ## Two-factor authentication
@@ -158,7 +158,7 @@ The admin issues refunds under `order.refund`. `refund.create` and `refund.view`
 | Reports | `reports.show` | `report.view` |
 | Settings | `settings.show` | `settings.view` |
 
-¹ A user with only `licenseKey.revoke` can open the screen, but sees each key masked to its last four characters and can't search by key. Keys are shown in full only with `licenseKey.view`. The License keys navigation entry needs `licenseKey.view`, so a revoke-only user reaches the screen by its URL.
+¹ A user with only `licenseKey.revoke` can open the screen, but sees each key masked to its last four characters and can't search by key. Keys are shown in full only with `licenseKey.view`. The License keys navigation entry needs `licenseKey.view`, and no core entry accepts `licenseKey.revoke`, so a user whose only ability is `licenseKey.revoke` gets a 403 when entering the admin. They can open the screen by its URL only when another ability, or a satellite's navigation entry, lets them into the admin.
 
 Screens appear in the navigation only for users who can open them.
 
@@ -341,7 +341,7 @@ Every coupon action also needs `view` on the promotion.
 
 Destructive and money-moving actions (refunds, cancellations, shipments, labels, order edits and rollbacks, confirmed bulk actions, deletes, secret rotation, replays, imports) carry a one-time token. The page receives the token in its props, minted by `ActionGuard::issue()` for the user, the screen, the action and the record. It posts the token back with the write, and the controller runs the write through `ActionGuard::run()`.
 
-A token is spent on first use and expires after 12 hours (`ActionTokens::TTL_SECONDS`). A second submission of the same token, from a double click or a replayed request, changes nothing and shows "That action was already submitted." An expired or forged token shows "This action has expired." When the write fails, the token is released so the user can try again.
+A token is spent on first use and expires after 12 hours (`ActionTokens::TTL_SECONDS`). A second submission of the same token, from a double click or a replayed request, changes nothing and shows "That action was already submitted." An expired or forged token shows "This action has expired." When the write fails, the token is released so the user can try again, unless the write limits that with `$releaseOn`. See [One-time actions](advanced.md#one-time-actions) for writes with external side effects.
 
 To give your own action the same protection:
 

@@ -24,7 +24,7 @@ Every key has a default, so you only need the keys you change. The keys match ec
 | `admin.routes_enabled` | `true` | Set to `false` to register the routes yourself. Route names must stay under `admin.route_name_prefix` for the navigation and links to find them. With routes disabled the admin isn't added to the `cms-framework` menu. |
 | `admin.auto_register_cms_nav` | `true` | Add the admin's navigation to the `cms-framework` admin menu when that package is installed. Has no effect without it. |
 
-Every request that changes data (any method but `GET`, `HEAD` and `OPTIONS`) counts one attempt toward the engine's `ecommerce.admin.mutate` rate limiter. Page loads and the JSON reads the screens make cost nothing. Over the limit, an Inertia request goes back to the page it came from with an error toast, so the form keeps its input. Other requests get a 429 with a `Retry-After` header and a `{ message, retry_after }` JSON body.
+Every request that changes data (any method but `GET`, `HEAD` and `OPTIONS`) counts one attempt toward the engine's `ecommerce.admin.mutate` rate limiter. Page loads and the JSON reads the screens make cost nothing, and neither do `POST` routes marked as reads with the `ecommerceAdminRead` default (see [Routes](routes.md#rate-limiting-and-the-ecommerceadminread-default)). When the engine's `ecommerce.admin.mutate` limiter isn't defined, nothing is throttled. Over the limit, an Inertia request goes back to the page it came from with an error toast, so the form keeps its input. Other requests get a 429 with a `Retry-After` header and a `{ message, retry_after }` JSON body.
 
 Route names look like `artisanpack.ecommerce.admin.orders.index`. See [Routes](routes.md).
 

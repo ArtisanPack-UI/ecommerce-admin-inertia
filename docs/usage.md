@@ -58,6 +58,6 @@ Add your own checks, such as two-factor authentication or `verified`, to `admin.
 
 ## Rate limits
 
-Every admin request that changes data (anything but GET, HEAD, and OPTIONS) counts toward the engine's `ecommerce.admin.mutate` limiter, 120 a minute per user by default. Page loads, the screens' searches, and the four preview routes are not counted. Over the limit, the user is sent back to the page with an error toast that says when to try again, so the form keeps its input. Requests that aren't Inertia visits get a `429` JSON response with `Retry-After`. See [Rate limiting](reference/routes.md#rate-limiting-and-the-ecommerceadminread-default).
+Every admin request that changes data (anything but GET, HEAD, and OPTIONS) counts toward the engine's `ecommerce.admin.mutate` limiter, 120 a minute per user by default. Page loads, the screens' searches, and the four preview routes are not counted. When the engine's `ecommerce.admin.mutate` limiter isn't defined, writes aren't throttled at all. Over the limit, the user is sent back to the page with an error toast that says when to try again, so the form keeps its input. Requests that aren't Inertia visits get a `429` JSON response with `Retry-After`. See [Rate limiting](reference/routes.md#rate-limiting-and-the-ecommerceadminread-default).
 
 The command palette has its own limit of 120 searches a minute per user. See [Command palette](usage/command-palette.md#limits).

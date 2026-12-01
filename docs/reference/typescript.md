@@ -421,7 +421,7 @@ Reads a typed major-unit amount as minor units.
 **Since:** 1.0.0
 
 ```ts
-import { InvalidAmountError, toMinor } from '@artisanpack-ui/ecommerce-admin-core';
+import { __, InvalidAmountError, toMinor } from '@artisanpack-ui/ecommerce-admin-core';
 
 try {
   form.amount = toMinor(input, 'USD');

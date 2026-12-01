@@ -39,7 +39,7 @@ Install the npm packages for your stack as in [React](react.md) or [Vue](vue.md)
 
 Your root view needs four things the admin's own root view provides:
 
-- **The translations element.** The admin reads its strings from it. It's sent with the first full page load only, and Inertia visits don't resend it, so include it on every page, not only admin ones. Otherwise a user who lands on one of your pages and then follows an Inertia link into the admin sees English strings.
+- **The translations element.** The admin reads its strings from it. It's sent with the first full page load only, and Inertia visits don't resend it, so include it on every page, not only admin ones. Otherwise a user who lands on one of your pages and then follows an Inertia link into the admin sees English strings. The element holds the locale your page rendered in: the admin's middleware sets the user's locale on admin requests only, so if your pages pick a different locale (for example `config( 'app.locale' )` instead of the user's), the admin keeps that catalog and `lang` after an Inertia link from one of your pages. Select the locale the same way on your pages, or link into the admin with a plain `<a href>` so it loads in full.
 - **`lang` and `dir` on `<html>`** from the app locale. The admin's plural rules follow `lang`, and right-to-left locales need `dir="rtl"`.
 - **`class="ecommerce-admin"` on `<body>`** for admin pages. The admin stylesheet gives the page its background, color and font through that class.
 - **`@viteReactRefresh`** before `@vite`, for React. It's what lets React Refresh work with the dev server.
@@ -68,22 +68,24 @@ Your root view needs four things the admin's own root view provides:
 
 `Translations::json()` escapes its output for a `<script>` element, so `{!! !!}` is safe here. The element has `type="application/json"`, so it never runs and needs no CSP nonce.
 
-> **Note:** The `ecommerce-admin` body class only changes when the browser loads a page in full. After an Inertia visit from one of your pages into the admin, the body keeps the class it had. If your own pages and the admin need different page backgrounds, link into the admin with a plain `<a href>`.
+> **Note:** The `ecommerce-admin` body class only changes when the browser loads a page in full. After an Inertia visit from one of your pages into the admin, the body keeps the class it had. The same goes the other way: after an Inertia visit from the admin to one of your pages, the body keeps `ecommerce-admin`. If your own pages and the admin need different page backgrounds, link between them with a plain `<a href>` in both directions.
 
 ## 4. Resolve the admin pages in your entry
 
-Hand names that start with `EcommerceAdmin/` to the admin's resolver, and everything else to yours. Import the admin stylesheet once.
+Hand names that start with `EcommerceAdmin/` to the admin's resolver, and everything else to yours. Import the admin stylesheet once, and call `loadTranslations()` before the first page renders so the admin reads its strings.
 
 ### React
 
 ```tsx
 // resources/js/app.tsx
 import '@artisanpack-ui/ecommerce-admin-core/admin.css';
-import { isEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-core';
+import { isEcommerceAdminPage, loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
 import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+
+loadTranslations();
 
 const resolveAppPage = (name: string) =>
   resolvePageComponent(`./Pages/${name}.tsx`, import.meta.glob('./Pages/**/*.tsx'));
@@ -101,11 +103,13 @@ createInertiaApp({
 ```ts
 // resources/js/app.ts
 import '@artisanpack-ui/ecommerce-admin-core/admin.css';
-import { isEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-core';
+import { isEcommerceAdminPage, loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
 import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h, type DefineComponent } from 'vue';
+
+loadTranslations();
 
 const resolveAppPage = (name: string) =>
   resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob<DefineComponent>('./Pages/**/*.vue'));

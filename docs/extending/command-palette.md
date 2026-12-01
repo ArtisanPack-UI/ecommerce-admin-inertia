@@ -51,7 +51,6 @@ use ArtisanPackUI\EcommerceAdminInertia\Queries\ResourceQuery;
 use ArtisanPackUI\EcommerceAdminInertia\Spotlight\SpotlightProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Gate;
 
 class SubscriptionsProvider implements SpotlightProvider
 {
@@ -69,9 +68,9 @@ class SubscriptionsProvider implements SpotlightProvider
 	{
 		return Subscription::query()
 			->where( fn ( Builder $where ) => ResourceQuery::orWhereContains( $where, 'reference', $search ) )
+			->visibleTo( $user )
 			->limit( $limit )
 			->get()
-			->filter( fn ( Subscription $subscription ): bool => Gate::forUser( $user )->allows( 'view', $subscription ) )
 			->map( fn ( Subscription $subscription ): array => [
 				'name'        => __( 'Subscription :reference', [ 'reference' => $subscription->reference ] ),
 				'description' => $subscription->customer_email,
@@ -91,6 +90,8 @@ addFilter( 'ap.ecommerceAdminInertia.spotlight.providers', function ( array $pro
 	return $providers;
 } );
 ```
+
+Apply record visibility in the query, before `limit()`. Here `visibleTo()` stands for a scope on your model that applies the same rules as its `view` policy. Filtering after the limit would drop denied rows from the few fetched, so a provider whose first matches are all hidden would show nothing even when later matches are visible.
 
 `ResourceQuery::orWhereContains()` matches case-insensitively and treats `%`, `_` and `\` in the search text literally, as the core providers do.
 

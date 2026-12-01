@@ -18,7 +18,9 @@ All of these must be true for a user's screens to subscribe:
 4. Laravel broadcasting is configured with a broadcaster, for example [Reverb](https://laravel.com/docs/reverb), and Laravel Echo is set up in your front end.
 5. The user passes the channel's check: they hold `order.viewAny`, `product.viewAny`, **and** `webhookSubscription.viewAny`.
 
-If any of these is missing, the shared `ecommerceAdmin.realtime.enabled` prop is `false`, every screen's `broadcasts` prop is empty, and no listener is registered. The page behaves as if Echo were absent. Nothing errors.
+The server checks 1, 2, 3 and 5. If any of them fails, the shared `ecommerceAdmin.realtime.enabled` prop is `false`, every screen's `broadcasts` prop is empty, and no listener is registered. The page behaves as if Echo were absent. Nothing errors.
+
+The server can't see 4. With a missing broadcaster, or Echo that isn't set up or can't connect, `enabled` can still be `true` while no updates arrive. Check the browser console and your broadcaster's logs for that case.
 
 ## Setup
 

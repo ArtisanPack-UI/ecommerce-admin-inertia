@@ -33,7 +33,7 @@ Every route runs this stack, in order:
 | Middleware | Alias | What it does |
 | --- | --- | --- |
 | `admin.middleware` | | The host's middleware. Defaults to `[ 'web', 'auth' ]`. Add your 2FA and `verified` middleware here. |
-| `EnsureAdminAccess` | `ecommerce-admin.access` | Answers `403` unless at least one navigation entry is visible to the user. |
+| `EnsureAdminAccess` | `ecommerce-admin.access` | Answers `403` unless the user holds the permission of at least one navigation entry (`AdminNav::canAccess()`), whether or not its route is registered. |
 | `ThrottleAdminMutations` | `ecommerce-admin.throttle` | Counts writes against the engine's `ecommerce.admin.mutate` limiter. |
 | `HandleAdminInertiaRequests` | `ecommerce-admin.inertia` | Renders pages into the admin's root view and shares the `ecommerceAdmin` props. It runs last, after any Inertia middleware in your `web` group, so the admin's root view wins and your own shared props are kept. |
 

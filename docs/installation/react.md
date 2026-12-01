@@ -39,9 +39,12 @@ Create `resources/js/ecommerce-admin.tsx`:
 
 ```tsx
 import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';
 import { createRoot } from 'react-dom/client';
+
+loadTranslations();
 
 createInertiaApp({
   resolve: (name) => resolveEcommerceAdminPage(name),

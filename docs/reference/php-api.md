@@ -3227,7 +3227,7 @@ Whether a token was minted for this user and scope and has not expired. Says not
 public static function consume( ?Authenticatable $user, string $action, string $scope, string $token ): bool
 ```
 
-Marks a token used. Call it before the write, outside any transaction. When the write then fails, call `release()`.
+Marks a token used. Call it before the write, outside any transaction. When the write then fails and the failure left no side effect, call `release()`. Keep the token spent when an external effect may have happened before the write threw (a charge, a bought label), so a retry can't repeat it.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -3683,8 +3683,8 @@ Every admin route runs `admin.middleware` and then these three middleware. Add t
 
 | Class | Alias constant | Alias | What it does |
 | --- | --- | --- | --- |
-| `Http\Middleware\EnsureAdminAccess` | `ALIAS` | `ecommerce-admin.access` | Lets a user in only when at least one nav entry is visible to them ([`AdminNav::canAccess()`](#adminnavcanaccess)). Each screen still authorizes its own ability. |
-| `Http\Middleware\ThrottleAdminMutations` | `ALIAS` | `ecommerce-admin.throttle` | Counts every write (any method but GET, HEAD and OPTIONS) against the engine's `ecommerce.admin.mutate` limiter. Over the limit, an Inertia request goes back with an error toast; other requests get a 429 with `Retry-After` and `{ message, retry_after }`. |
+| `Http\Middleware\EnsureAdminAccess` | `ALIAS` | `ecommerce-admin.access` | Lets a user in only when they hold the permission of at least one nav entry ([`AdminNav::canAccess()`](#adminnavcanaccess)), whether or not its route is registered. Each screen still authorizes its own ability. |
+| `Http\Middleware\ThrottleAdminMutations` | `ALIAS` | `ecommerce-admin.throttle` | Counts every write (any method but GET, HEAD and OPTIONS) against the engine's `ecommerce.admin.mutate` limiter, except routes with the `ecommerceAdminRead` default (`READ_DEFAULT`); nothing is counted when that limiter isn't defined. Over the limit, an Inertia request goes back with an error toast; other requests get a 429 with `Retry-After` and `{ message, retry_after }`. |
 | `Http\Middleware\HandleAdminInertiaRequests` | `ALIAS` | `ecommerce-admin.inertia` | Extends Inertia's middleware: renders admin pages into the admin's root view (`inertia.root_view`) and shares the `ecommerceAdmin` prop. Added last to the group, so it runs after any Inertia middleware the host has. |
 
 Public members besides `handle()`:

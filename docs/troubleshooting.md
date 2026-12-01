@@ -137,15 +137,16 @@ With cms-framework, assign the `shop-manager` role or individual `ecommerce.*` p
 
 ## Real-time updates never arrive
 
-**Cause:** Part of the real-time setup is missing, so `ecommerceAdmin.realtime.enabled` is `false` and the screens skip subscribing.
+**Cause:** Part of the real-time setup is missing. When a server-side requirement fails, `ecommerceAdmin.realtime.enabled` is `false` and the screens skip subscribing. When Echo or the broadcaster is missing, `enabled` can be `true` but nothing arrives.
 
-**Fix:** Check all of these:
+**Fix:** Check the requirements the `enabled` prop covers:
 
 1. `realtime.enabled` is `true` in this package's config.
 2. `artisanpack.ecommerce.graphql.subscriptions` is `true` in the engine's config.
 3. `rebing/graphql-laravel` is installed.
-4. Laravel Echo is set up with a running broadcaster (for example `php artisan reverb:start`) and a queue worker for broadcast jobs.
-5. The user holds `order.viewAny`, `product.viewAny` and `webhookSubscription.viewAny`.
+4. The user holds `order.viewAny`, `product.viewAny` and `webhookSubscription.viewAny`.
+
+Then check the browser side, which the prop can't see: Laravel Echo is set up and connects, a broadcaster is running (for example `php artisan reverb:start`), and a queue worker handles broadcast jobs.
 
 See [Real-Time Updates](usage/real-time.md).
 
