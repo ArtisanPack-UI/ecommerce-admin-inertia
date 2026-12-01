@@ -17,9 +17,34 @@ namespace ArtisanPackUI\EcommerceAdminInertia;
 
 use ArtisanPackUI\Ecommerce\Registries\SatelliteRegistry;
 use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\InstallCommand;
+use ArtisanPackUI\EcommerceAdminInertia\Console\Commands\PruneImportsCommand;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\EnsureAdminAccess;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\HandleAdminInertiaRequests;
 use ArtisanPackUI\EcommerceAdminInertia\Http\Middleware\ThrottleAdminMutations;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\AddressesTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\CustomerPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\OrdersTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Customers\PreferencesTabPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\NotesPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\EditPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\FulfillmentPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Inertia\Presenters\Orders\RefundsPanelPresenter;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CategoryPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\CustomerPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\ProductPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\TagPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Pickers\VariantPickerSource;
+use ArtisanPackUI\EcommerceAdminInertia\Products\Panels\ChildrenPanel;
+use ArtisanPackUI\EcommerceAdminInertia\Products\Panels\DigitalPanel;
+use ArtisanPackUI\EcommerceAdminInertia\Products\Panels\VariablePanel;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\ConfigFormRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\CustomerTabRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\OrderPanelRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\PickerSourceRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\ProductTypePanelRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Registries\SettingsTabRegistry;
+use ArtisanPackUI\EcommerceAdminInertia\Support\CmsMenu;
+use ArtisanPackUI\EcommerceAdminInertia\Support\ConfigSchemas;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -89,7 +114,59 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
     public const LANG_NAMESPACE = 'ecommerce-admin';
 
     /**
-     * Registers the package configuration and the translations.
+     * The built-in order detail panels, as `key => [ column, position, props provider ]`.
+     * Satellites register theirs after these (default position 100) and may
+     * unregister or replace one by key. Each panel's client component has the
+     * same key.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{0: string, 1: int, 2: callable-string}>
+     */
+    public const ORDER_PANELS = [
+        'fulfillment' => [ 'main', 10, FulfillmentPanelPresenter::class . '::present' ],
+        'refunds'     => [ 'main', 20, RefundsPanelPresenter::class . '::present' ],
+        'edits'       => [ 'main', 30, EditPanelPresenter::class . '::present' ],
+    ];
+
+    /**
+     * The built-in customer detail tabs, as `key => [ label, position, props provider, ability ]`
+     * (spec §7.4), at positions 10–50, leaving room for satellites before,
+     * between and after them. Labels are translated when the page is built.
+     * Each tab's client component has the same key.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{0: string, 1: int, 2: callable-string, 3: string|null}>
+     */
+    public const CUSTOMER_TABS = [
+        'orders'        => [ 'Orders', 10, OrdersTabPresenter::class . '::present', 'order.viewAny' ],
+        'addresses'     => [ 'Addresses', 20, AddressesTabPresenter::class . '::present', null ],
+        'notifications' => [ 'Notification preferences', 30, PreferencesTabPresenter::class . '::present', null ],
+        'notes'         => [ 'Notes', 40, NotesPresenter::class . '::present', null ],
+        'activity'      => [ 'Activity', 50, CustomerPresenter::class . '::timeline', null ],
+    ];
+
+    /**
+     * The built-in product-type panels (spec §7.2), as `type => [ panel class,
+     * client component ]`; a null class means the type has no panel. Grouped
+     * and bundled products share the `children` component.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{0: class-string|null, 1: string|null}>
+     */
+    public const PRODUCT_TYPE_PANELS = [
+        'simple'   => [ null, null ],
+        'variable' => [ VariablePanel::class, 'variable' ],
+        'digital'  => [ DigitalPanel::class, 'digital' ],
+        'grouped'  => [ ChildrenPanel::class, 'children' ],
+        'bundled'  => [ ChildrenPanel::class, 'children' ],
+    ];
+
+    /**
+     * Registers the package configuration, the picker sources and config-form
+     * schemas, and the translations.
      *
      * @since 1.0.0
      *
@@ -101,6 +178,58 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
             __DIR__ . '/../config/artisanpack/ecommerce-admin-inertia.php',
             self::CONFIG_KEY,
         );
+
+        $this->app->singleton( PickerSourceRegistry::class, static function (): PickerSourceRegistry {
+            $registry = new PickerSourceRegistry();
+
+            $registry->register( 'product', new ProductPickerSource() );
+            $registry->register( 'variant', new VariantPickerSource() );
+            $registry->register( 'customer', new CustomerPickerSource() );
+            $registry->register( 'category', new CategoryPickerSource() );
+            $registry->register( 'tag', new TagPickerSource() );
+
+            return $registry;
+        } );
+
+        $this->app->singleton( ConfigFormRegistry::class, static function (): ConfigFormRegistry {
+            $registry = new ConfigFormRegistry();
+
+            ConfigSchemas::register( $registry );
+
+            return $registry;
+        } );
+
+        $this->app->singleton( OrderPanelRegistry::class, static function (): OrderPanelRegistry {
+            $registry = new OrderPanelRegistry();
+
+            foreach ( self::ORDER_PANELS as $key => [ $column, $position, $props ] ) {
+                $registry->register( $key, $key, $column, $position, $props );
+            }
+
+            return $registry;
+        } );
+
+        $this->app->singleton( CustomerTabRegistry::class, static function (): CustomerTabRegistry {
+            $registry = new CustomerTabRegistry();
+
+            foreach ( self::CUSTOMER_TABS as $key => [ $label, $position, $props, $ability ] ) {
+                $registry->register( $key, static fn (): string => __( $label ), $key, $position, $props, $ability );
+            }
+
+            return $registry;
+        } );
+
+        $this->app->singleton( ProductTypePanelRegistry::class, static function (): ProductTypePanelRegistry {
+            $registry = new ProductTypePanelRegistry();
+
+            foreach ( self::PRODUCT_TYPE_PANELS as $type => [ $panel, $component ] ) {
+                $registry->register( $type, $panel, $component );
+            }
+
+            return $registry;
+        } );
+
+        $this->app->singleton( SettingsTabRegistry::class, static fn (): SettingsTabRegistry => new SettingsTabRegistry() );
 
         $this->registerTranslations();
     }
@@ -122,6 +251,7 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
         $this->registerViews();
         $this->registerCommands();
         $this->registerRoutes();
+        CmsMenu::subscribe();
     }
 
     /**
@@ -240,6 +370,7 @@ class EcommerceAdminInertiaServiceProvider extends ServiceProvider
 
         $this->commands( [
             InstallCommand::class,
+            PruneImportsCommand::class,
         ] );
     }
 

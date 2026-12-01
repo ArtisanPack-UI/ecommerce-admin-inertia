@@ -14,15 +14,18 @@ declare( strict_types=1 );
 namespace ArtisanPackUI\EcommerceAdminInertia\Console\Commands;
 
 use ArtisanPackUI\EcommerceAdminInertia\Support\CmsFramework;
+use ArtisanPackUI\EcommerceAdminInertia\Support\NotificationTemplates;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Gate;
+use Throwable;
 
 /**
  * Sets the admin up for a React or Vue front end.
  *
  * Chooses the stack, publishes the config (with `inertia.stack` and
  * `inertia.entry` set for it) and the root view, and prints the npm
- * packages, the Vite entry and the page-resolver lines to add.
+ * packages, the Vite entry and the page-resolver lines to add. It also
+ * creates the notification templates the engine's catalog registers.
  *
  * @package    ArtisanPack_UI
  * @subpackage EcommerceAdminInertia
@@ -70,9 +73,12 @@ class InstallCommand extends Command
     public const ENTRY_FILES = [
         'react' => <<<'TSX'
             import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+            import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
             import { createInertiaApp } from '@inertiajs/react';
             import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';
             import { createRoot } from 'react-dom/client';
+
+            loadTranslations();
 
             createInertiaApp({
                 resolve: (name) => resolveEcommerceAdminPage(name),
@@ -83,9 +89,12 @@ class InstallCommand extends Command
             TSX,
         'vue'   => <<<'TS'
             import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+            import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
             import { createInertiaApp } from '@inertiajs/vue3';
             import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-vue';
             import { createApp, h } from 'vue';
+
+            loadTranslations();
 
             createInertiaApp({
                 resolve: (name) => resolveEcommerceAdminPage(name),
@@ -194,6 +203,15 @@ class InstallCommand extends Command
 
         $this->newLine();
         $this->checkAuthorization();
+
+        try {
+            NotificationTemplates::sync();
+        } catch ( Throwable $exception ) {
+            // Usually the engine tables aren't migrated yet; the
+            // notifications screen seeds the templates on first open.
+            report( $exception );
+            $this->components->warn( __( 'The notification templates could not be created yet. Run your migrations; the notifications screen creates them when it first opens.' ) );
+        }
 
         return self::SUCCESS;
     }

@@ -5,9 +5,10 @@ name: Release
 # provenance. The tag, EcommerceAdminInertiaServiceProvider::VERSION and
 # packages/ecommerce-admin-core/package.json must all carry the same version.
 #
-# Run it by hand (workflow_dispatch) with a tag name for a dry run: it checks
-# the versions, tests and builds -core, and runs `npm publish --dry-run`.
-# Nothing is released or published.
+# Run it by hand (workflow_dispatch) on a branch, with the tag you plan to
+# push, for a dry run: it checks the branch's versions against the tag, tests
+# and builds -core, and runs `npm publish --dry-run`. Nothing is released or
+# published.
 
 on:
   push:
@@ -111,10 +112,11 @@ jobs:
     name: Build @artisanpack-ui/ecommerce-admin-core
 
     steps:
+      # A tag push checks out the tag; a dry run checks out the branch it
+      # was started on (the tag need not exist yet).
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'push' && github.ref || inputs.tag }}
 
       - uses: actions/setup-node@v4
         with:

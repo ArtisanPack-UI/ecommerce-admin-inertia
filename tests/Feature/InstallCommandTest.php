@@ -20,6 +20,7 @@ it( 'sets the admin up for React', function (): void {
         ->expectsOutputToContain( 'npm install @artisanpack-ui/ecommerce-admin-react @artisanpack-ui/ecommerce-admin-core @inertiajs/react react react-dom' )
         ->expectsOutputToContain( 'resources/js/ecommerce-admin.tsx' )
         ->expectsOutputToContain( "import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';" )
+        ->expectsOutputToContain( 'loadTranslations();' )
         ->expectsOutputToContain( 'createRoot(el).render(<App {...props} />);' )
         ->expectsOutputToContain( 'isEcommerceAdminPage(name) ? resolveEcommerceAdminPage(name) : resolveAppPage(name)' )
         ->assertSuccessful();
@@ -37,6 +38,7 @@ it( 'sets the admin up for Vue', function (): void {
         ->expectsOutputToContain( 'npm install --save-dev @vitejs/plugin-vue' )
         ->expectsOutputToContain( 'resources/js/ecommerce-admin.ts' )
         ->expectsOutputToContain( "import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-vue';" )
+        ->expectsOutputToContain( 'loadTranslations();' )
         ->assertSuccessful();
 
     expect( File::get( config_path( 'artisanpack/ecommerce-admin-inertia.php' ) ) )

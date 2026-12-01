@@ -102,3 +102,38 @@ it( 'answers Inertia visits with page JSON, not the root view', function (): voi
     expect( $response->json( 'component' ) )->toBe( 'EcommerceAdmin/Dashboard' )
         ->and( $response->getContent() )->not->toContain( 'ecommerce-admin-translations' );
 } );
+
+it( 'shares the store name and dashboard URL', function (): void {
+    config()->set( 'app.name', 'Linen & Clay' );
+
+    $this->actingAs( makeUser() )
+        ->get( route( 'artisanpack.ecommerce.admin.dashboard' ) )
+        ->assertInertia( fn ( Assert $page ) => $page
+            ->where( 'ecommerceAdmin.store.name', 'Linen & Clay' )
+            ->where( 'ecommerceAdmin.store.url', route( 'artisanpack.ecommerce.admin.dashboard' ) ) );
+} );
+
+it( 'loads the entries the layout.viteEntries filter gives', function (): void {
+    $this->withVite();
+    Illuminate\Support\Facades\Vite::useHotFile( dirname( __DIR__, 2 ) . '/Fixtures/vite.hot' );
+    file_put_contents( dirname( __DIR__, 2 ) . '/Fixtures/vite.hot', 'http://localhost:5173' );
+
+    try {
+        addFilter( 'ap.ecommerceAdminInertia.layout.viteEntries', static fn ( array $entries ): array => [ 'resources/css/app.css', ...$entries ] );
+
+        $html = $this->actingAs( makeUser() )->get( route( 'artisanpack.ecommerce.admin.dashboard' ) )->assertOk()->getContent();
+
+        expect( $html )->toContain( 'http://localhost:5173/resources/css/app.css' )
+            ->toContain( 'http://localhost:5173/resources/js/ecommerce-admin.tsx' );
+
+        removeAllFilters( 'ap.ecommerceAdminInertia.layout.viteEntries' );
+        addFilter( 'ap.ecommerceAdminInertia.layout.viteEntries', static fn (): array => [] );
+
+        $html = $this->actingAs( makeUser() )->get( route( 'artisanpack.ecommerce.admin.dashboard' ) )->assertOk()->getContent();
+
+        expect( $html )->not->toContain( 'ecommerce-admin.tsx' );
+    } finally {
+        removeAllFilters( 'ap.ecommerceAdminInertia.layout.viteEntries' );
+        @unlink( dirname( __DIR__, 2 ) . '/Fixtures/vite.hot' );
+    }
+} );
