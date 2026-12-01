@@ -162,6 +162,8 @@ jobs:
 
     # Fails on a bare user-facing string in src/ or resources/ (Blade
     # included), or a key missing from any of lang/{en,es,fr,de}.json.
+    # tests/Feature/Localization/CataloguesTest.php covers all nine
+    # locales (key parity, placeholders, plural segments).
     # The React and Vue pages' strings live in their own repos.
     # `--no-engine` leaves the engine's own sources out of the run.
     steps:
