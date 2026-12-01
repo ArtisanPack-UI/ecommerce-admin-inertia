@@ -27,9 +27,12 @@ Create `resources/js/ecommerce-admin.tsx`:
 
 ```tsx
 import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';
 import { createRoot } from 'react-dom/client';
+
+loadTranslations();
 
 createInertiaApp({
     resolve: (name) => resolveEcommerceAdminPage(name),
@@ -57,5 +60,6 @@ Run `npm run dev` and visit `/ecommerce-admin`.
 
 ## Next steps
 
-- [Installation](installation.md) covers Vue, your own Inertia entry and every option.
-- [Front End](frontend.md) explains the page names and the resolver.
+- [Installation](installation.md) covers [Vue](installation/vue.md), [your own Inertia entry](installation/own-inertia-entry.md) and running [beside the Livewire admin](installation/beside-livewire.md).
+- [Authorization](authorization.md) lists the ability behind each screen.
+- [Front end](frontend.md) explains the page names, the resolver and the props every page receives.

@@ -73,9 +73,12 @@ class InstallCommand extends Command
     public const ENTRY_FILES = [
         'react' => <<<'TSX'
             import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+            import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
             import { createInertiaApp } from '@inertiajs/react';
             import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-react';
             import { createRoot } from 'react-dom/client';
+
+            loadTranslations();
 
             createInertiaApp({
                 resolve: (name) => resolveEcommerceAdminPage(name),
@@ -86,9 +89,12 @@ class InstallCommand extends Command
             TSX,
         'vue'   => <<<'TS'
             import '@artisanpack-ui/ecommerce-admin-core/admin.css';
+            import { loadTranslations } from '@artisanpack-ui/ecommerce-admin-core';
             import { createInertiaApp } from '@inertiajs/vue3';
             import { resolveEcommerceAdminPage } from '@artisanpack-ui/ecommerce-admin-vue';
             import { createApp, h } from 'vue';
+
+            loadTranslations();
 
             createInertiaApp({
                 resolve: (name) => resolveEcommerceAdminPage(name),

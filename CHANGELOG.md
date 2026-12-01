@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Matches `ecommerce-admin-livewire` 2.0.0 design.
+
 ### Added
 
 - The package scaffold: service provider, config (`artisanpack.ecommerce-admin-inertia`), admin routes and middleware, the Inertia root view, the install command, the satellite descriptor and the demo-store fixture seeder.
